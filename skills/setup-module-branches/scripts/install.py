@@ -125,6 +125,8 @@ def lead_files(repo, spec, with_pr):
     files[".claude/module/setup.py"] = text("member/setup.py")
     files[".claude/hooks/module_session.py"] = text("member/session.py")
     files[".claude/skills/module-setup/SKILL.md"] = text("member/SKILL.md")
+    if (repo / ".githooks").is_dir():                # commit 규칙이 core.hooksPath를 .githooks로 쓴다
+        files[".githooks/pre-push"] = text("member/pre-push")
     if with_pr:
         files[".github/pull_request_template.md"] = text("pr/pull_request_template.md")
         files["review.py"] = text("pr/review.py")
@@ -170,7 +172,9 @@ def lead(repo, spec_path, with_pr, dry):
         print(tree(spec, with_pr) + "\n")
     write(repo, files, dry)
     if not dry:
-        (repo / "guard.sh").chmod((repo / "guard.sh").stat().st_mode | stat.S_IXUSR)
+        for exe in ("guard.sh", ".githooks/pre-push"):
+            if exe in files:
+                (repo / exe).chmod((repo / exe).stat().st_mode | stat.S_IXUSR)
     settings = merged_session_hook(repo / ".claude/settings.json")
     print(".claude/settings.json: " + ("SessionStart hook " + ("추가 예정" if dry else "추가함") if settings else "SessionStart hook이 이미 있음"))
     if settings and not dry:

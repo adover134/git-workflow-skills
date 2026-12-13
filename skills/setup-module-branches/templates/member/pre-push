@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# push 전 검사. 내 모듈을 정한 clone(.git/module이 있음)에서만 최신 main의 guard.sh를 돌린다.
+# commit 규칙이 core.hooksPath를 .githooks로 바꾸면 .git/hooks/pre-push는 돌지 않으므로 여기에 둔다.
+[ -f "$(git rev-parse --git-path module)" ] || exit 0
+git fetch -q origin main </dev/null || { echo "guard 막음: main을 확인하지 못했습니다" >&2; exit 1; }
+exec bash <(git show FETCH_HEAD:guard.sh) "$@"

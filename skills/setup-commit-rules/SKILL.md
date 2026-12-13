@@ -22,6 +22,7 @@ argument-hint: "[종류,종류,...]"
    - 저장소 맨 위에서 실행 중인지(`git rev-parse --show-toplevel`), `python3`가 있는지 본다.
    - `.claude/hooks/git_guard.py`가 없으면 멈춘다. push 확인이 이 규칙의 전제이므로 `/git-workflow:setup-release`를 먼저 하라고 알린다.
    - `git config core.hooksPath`가 이미 `.githooks`가 아닌 값이거나, husky(`.husky/`)나 pre-commit(`.pre-commit-config.yaml`)을 쓰면 멈춘다. hook 폴더가 겹치므로 그 도구에 `commit-msg`를 넣는 방법을 사용자와 정한다.
+   - `.git/hooks/`에 `.sample`이 아닌 hook(예: `setup-module-branches`가 넣은 `pre-push`)이 있으면 목록을 보인다. `core.hooksPath`를 켜면 그 hook은 돌지 않으므로 `.githooks/`로 옮길지 묻는다.
    - `git status --short`가 비어 있지 않으면 그 목록을 보이고, 이어서 할지 묻는다.
 2. **종류 정하기** ✋
    인자가 없으면 `${CLAUDE_SKILL_DIR}/templates/kinds_default.md`의 6개를 보이고 그대로 쓸지 묻는다.

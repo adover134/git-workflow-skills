@@ -43,10 +43,20 @@ def local_settings(mod, all_mods):
     return {"permissions": {"deny": deny, "ask": ["Bash(rm *)", "Bash(git rm *)", "Bash(git merge *)"]}}
 
 
-def setup(mod):
-    all_mods = modules()
-    if mod not in all_mods:
-        sys.exit(f"main에 {mod}/ 모듈이 없습니다. 모듈: {', '.join(all_mods)}")
+def hooks_path():
+    return git("config", "core.hooksPath", check=False).strip()
+
+
+def install_hook():
+    """push 전 검사를 켠다. commit 규칙이 있으면(.githooks/) 그 폴더를 hook 폴더로 쓴다."""
+    wrapper = ROOT / ".githooks" / "pre-push"
+    if wrapper.exists():
+        if hooks_path() not in ("", ".githooks"):
+            sys.exit(f"core.hooksPath가 {hooks_path()}라 .githooks/의 hook이 돌지 않습니다. 팀장과 정합니다")
+        git("config", "core.hooksPath", ".githooks")     # commit 이름 검사도 함께 켜진다
+        return wrapper
+    if hooks_path():
+        sys.exit(f"core.hooksPath가 {hooks_path()}라 .git/hooks/pre-push가 돌지 않습니다. 팀장과 정합니다")
     hook = GIT_DIR / "hooks" / "pre-push"
     guard = git("show", "origin/main:guard.sh")
     if hook.exists() and hook.read_text() != guard:
@@ -54,6 +64,14 @@ def setup(mod):
     hook.parent.mkdir(exist_ok=True)
     hook.write_text(guard)
     hook.chmod(hook.stat().st_mode | stat.S_IXUSR)
+    return hook
+
+
+def setup(mod):
+    all_mods = modules()
+    if mod not in all_mods:
+        sys.exit(f"main에 {mod}/ 모듈이 없습니다. 모듈: {', '.join(all_mods)}")
+    hook = install_hook()
     path = ROOT / ".claude" / "settings.local.json"
     data = json.loads(path.read_text()) if path.exists() else {}
     want = local_settings(mod, all_mods)["permissions"]
@@ -94,9 +112,10 @@ def branch(work):
 
 def status():
     mod = mine()
-    hook = GIT_DIR / "hooks" / "pre-push"
+    on = (hooks_path() == ".githooks" and (ROOT / ".githooks" / "pre-push").exists()) or \
+         (not hooks_path() and (GIT_DIR / "hooks" / "pre-push").exists())
     print(f"내 모듈: {mod or '없음'}")
-    print(f"push 전 검사: {'있음' if hook.exists() else '없음'}")
+    print(f"push 전 검사: {'있음' if on else '없음'}")
     print(f"지금 branch: {git('branch', '--show-current').strip()}")
 
 
