@@ -2,6 +2,9 @@
   "name": "git-workflow",
   "version": "0.1.0",
   "description": "버전 확정, commit 규칙, 모듈별 branch 설정 skill",
-  "author": { "name": "adover134" },
-  "repository": "https://github.com/adover134/git-workflow-skills"
+  "author": {
+    "name": "adover134"
+  },
+  "repository": "https://github.com/adover134/git-workflow-skills",
+  "license": "MIT"
 }
