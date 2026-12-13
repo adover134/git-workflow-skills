@@ -47,24 +47,28 @@ def hooks_path():
     return git("config", "core.hooksPath", check=False).strip()
 
 
+def put(path, body):
+    if path.exists() and path.read_text() != body:
+        sys.exit(f"{path}가 이미 있고 저장소의 것과 다릅니다. 내용을 비교해 합칩니다")
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(body)
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
+
+
 def install_hook():
-    """push 전 검사를 켠다. commit 규칙이 있으면(.githooks/) 그 폴더를 hook 폴더로 쓴다."""
-    wrapper = ROOT / ".githooks" / "pre-push"
-    if wrapper.exists():
-        if hooks_path() not in ("", ".githooks"):
-            sys.exit(f"core.hooksPath가 {hooks_path()}라 .githooks/의 hook이 돌지 않습니다. 팀장과 정합니다")
-        git("config", "core.hooksPath", ".githooks")     # commit 이름 검사도 함께 켜진다
-        return wrapper
-    if hooks_path():
-        sys.exit(f"core.hooksPath가 {hooks_path()}라 .git/hooks/pre-push가 돌지 않습니다. 팀장과 정합니다")
-    hook = GIT_DIR / "hooks" / "pre-push"
-    guard = git("show", "origin/main:guard.sh")
-    if hook.exists() and hook.read_text() != guard:
-        sys.exit(f"{hook}가 이미 있고 guard.sh와 다릅니다. 내용을 비교해 합칩니다")
-    hook.parent.mkdir(exist_ok=True)
-    hook.write_text(guard)
-    hook.chmod(hook.stat().st_mode | stat.S_IXUSR)
-    return hook
+    """push 전 검사를 .git/hooks에 복사한다. commit 규칙의 hook(.githooks/)도 함께 복사하고 core.hooksPath를 끈다.
+    core.hooksPath=.githooks는 sparse checkout이나 .githooks가 없는 branch에서 아무 말 없이 hook을 건너뛴다."""
+    hp = hooks_path()
+    if hp not in ("", ".githooks"):
+        sys.exit(f"core.hooksPath가 {hp}라 .git/hooks의 hook이 돌지 않습니다. 팀장과 정합니다")
+    hooks = GIT_DIR / "hooks"
+    put(hooks / "pre-push", git("show", "origin/main:guard.sh"))
+    for name in git("ls-tree", "--name-only", "origin/main:.githooks", check=False).split():
+        if name != "pre-push":
+            put(hooks / name, git("show", f"origin/main:.githooks/{name}"))
+    if hp:
+        git("config", "--unset", "core.hooksPath")
+    return hooks / "pre-push"
 
 
 def setup(mod):
@@ -112,8 +116,7 @@ def branch(work):
 
 def status():
     mod = mine()
-    on = (hooks_path() == ".githooks" and (ROOT / ".githooks" / "pre-push").exists()) or \
-         (not hooks_path() and (GIT_DIR / "hooks" / "pre-push").exists())
+    on = not hooks_path() and (GIT_DIR / "hooks" / "pre-push").exists()
     print(f"내 모듈: {mod or '없음'}")
     print(f"push 전 검사: {'있음' if on else '없음'}")
     print(f"지금 branch: {git('branch', '--show-current').strip()}")

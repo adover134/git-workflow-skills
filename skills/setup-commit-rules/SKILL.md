@@ -22,7 +22,7 @@ argument-hint: "[종류,종류,...]"
    - 저장소 맨 위에서 실행 중인지(`git rev-parse --show-toplevel`), `python3`가 있는지 본다.
    - `.claude/hooks/git_guard.py`가 없으면 멈춘다. push 확인이 이 규칙의 전제이므로 `/git-workflow:setup-release`를 먼저 하라고 알린다.
    - `git config core.hooksPath`가 이미 `.githooks`가 아닌 값이거나, husky(`.husky/`)나 pre-commit(`.pre-commit-config.yaml`)을 쓰면 멈춘다. hook 폴더가 겹치므로 그 도구에 `commit-msg`를 넣는 방법을 사용자와 정한다.
-   - `.git/hooks/`에 `.sample`이 아닌 hook(예: `setup-module-branches`가 넣은 `pre-push`)이 있으면 목록을 보인다. `core.hooksPath`를 켜면 그 hook은 돌지 않으므로 `.githooks/`로 옮길지 묻는다.
+   - `.git/hooks/`에 `.sample`이 아닌 hook(예: `setup-module-branches`가 넣은 `pre-push`)이 있으면 목록을 보인다. `core.hooksPath`를 켜면 그 hook은 돌지 않는다. 모듈별 branch 저장소(`.claude/module/setup.py`가 있음)라면 5단계에서 `core.hooksPath`를 켜지 않고 `python3 .claude/module/setup.py setup <내 모듈>`을 다시 실행한다. 이 script가 `.githooks/`의 hook을 `.git/hooks/`로 복사한다.
    - `git status --short`가 비어 있지 않으면 그 목록을 보이고, 이어서 할지 묻는다.
 2. **종류 정하기** ✋
    인자가 없으면 `${CLAUDE_SKILL_DIR}/templates/kinds_default.md`의 6개를 보이고 그대로 쓸지 묻는다.
@@ -45,7 +45,7 @@ argument-hint: "[종류,종류,...]"
 9. **보고**: 바뀐 파일 목록과 test 결과를 보인다. 넣은 규칙에 따라, 이 작업 자체를 세부 작업별로 나눠 commit할지 사용자에게 묻는다.
 10. **사용자에게 남길 일** (Claude가 하지 않는다)
     - 새 세션에서 작은 작업 두세 가지를 한 번에 시켜, 작업마다 commit이 나뉘는지 본다. hook은 지금 세션에는 바로 적용되지 않을 수 있다.
-    - 다른 사람이 clone하면 `git config core.hooksPath .githooks`를 한 번 실행하게 README에 적는다.
+    - 다른 사람이 clone하면 `git config core.hooksPath .githooks`를 한 번 실행하게 README에 적는다. 모듈별 branch 저장소에서는 대신 `/module-setup`(또는 `setup.py setup <내 모듈>`)을 적는다.
     - `git add`, `git commit`을 허용하지 않은 환경에서는 commit마다 승인 창이 뜬다. 필요하면 permission에서 허용한다.
 
 하지 않는 것: push. `--no-verify`로 검사를 건너뛰는 것.

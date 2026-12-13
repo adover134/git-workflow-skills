@@ -34,13 +34,14 @@ argument-hint: "[모듈,...]"
    - 이름 검사를 켠 뒤부터는 이 규칙대로 commit한다. 이 단계의 파일도 규칙에 따라 세부 작업별로 commit한다.
 5. **모듈 구조**: `setup-module-branches`의 "팀장" 절차를 따른다. 역할은 묻지 않는다(팀장).
    - 2\~4단계가 맨 위에 만든 파일(`README.md`, `CLAUDE.md`, `tests/`, `.claude/`, `.githooks/`)은 그 skill이 멈추는 "맨 위의 code"가 아니다.
-   - `.githooks/`가 있으므로 push 전 검사는 `.githooks/pre-push`에 들어간다.
+   - 팀장의 모듈 단계에서 `setup.py setup <모듈>`이 push 전 검사와 `.githooks/`의 commit 이름 검사를 `.git/hooks/`로 복사하고, 4단계에서 켠 `core.hooksPath`를 끈다. `core.hooksPath=.githooks`는 sparse checkout이 `.githooks/`를 숨기면 hook을 아무 말 없이 건너뛰기 때문이다. 팀장이 모듈을 맡지 않으면 `core.hooksPath`를 그대로 둔다.
+   - README의 clone 안내에는 `git config core.hooksPath .githooks` 대신 `/module-setup`을 적는다.
    - 원격에 올리는 단계에서 tag `v0.0.0`도 함께 올린다(`git push origin main v0.0.0`). 3단계가 넣은 hook이 실행 전에 묻는다.
    - main 보호를 켠 뒤로는 팀장도 `<모듈>/<작업>` branch와 PR로 일한다.
 6. **보고**
    - 단계마다 결과를 한 줄씩 보인다: 넣은 규칙, 만든 구조, test 결과, 만든 commit의 이름, 원격 상태.
    - 3\~5단계에서 모은 "사용자에게 남길 일"을 겹치는 것을 합쳐 보인다. 예: 새 세션에서 push 확인 창이 뜨는지 보기, release branch(`<release prefix>*`)의 보호.
-   - 팀원에게 전할 것: 저장소를 clone하고 그 폴더에서 Claude Code를 연다. Claude가 맡을 모듈을 묻고 `/module-setup`으로 설정한다. 이때 commit 이름 검사(`core.hooksPath`)도 함께 켜진다. plugin 설치는 필요 없다.
+   - 팀원에게 전할 것: 저장소를 clone하고 그 폴더에서 Claude Code를 연다. Claude가 맡을 모듈을 묻고 `/module-setup`으로 설정한다. 이때 commit 이름 검사도 `.git/hooks/`에 복사되어 함께 켜진다. plugin 설치는 필요 없다.
 
 어느 단계에서 멈추면 거기서 끝낸다. 다시 부르면 1단계의 확인으로 끝난 단계를 건너뛴다.
 
