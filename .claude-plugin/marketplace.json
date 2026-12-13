@@ -1,0 +1,12 @@
+{
+  "name": "git-workflow-skills",
+  "description": "Claude Code로 버전 확정, commit 규칙, 모듈별 branch를 설정하는 skill",
+  "owner": { "name": "adover134" },
+  "plugins": [
+    {
+      "name": "git-workflow",
+      "source": "./",
+      "description": "버전 확정, commit 규칙, 모듈별 branch 설정 skill"
+    }
+  ]
+}
