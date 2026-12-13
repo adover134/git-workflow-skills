@@ -30,15 +30,21 @@ argument-hint: "[작업 branch] [release prefix]"
    이미 있는 파일이 있다고 나오면 멈춘다. 기존 파일과 `${CLAUDE_SKILL_DIR}/templates/`의 파일을 비교해 보이고, 어떻게 합칠지 사용자에게 묻는다. 덮어쓰지 않는다.
 4. **파일 쓰기**: 같은 명령을 `--dry-run` 없이 실행한다.
 5. **test**: `python3 -m pytest tests/test_git_guard.py -q`. pytest가 없으면 설치를 묻는다. 실패하면 멈추고 보고한다.
-6. **CLAUDE.md** ✋
+6. **시작 버전 tag** ✋
+   `git tag -l 'v*'`가 비어 있을 때만 한다. 프로젝트의 시작(README를 처음 만든 commit)에 tag `v0.0.0`을 붙인다. release branch는 만들지 않는다.
+   - 그 commit을 찾는다: `git log --diff-filter=A --format='%h %ad %s' --date=short -- ':(glob)README*' | tail -1`
+   - 찾은 commit을 보이고 승인을 받은 뒤 `git tag v0.0.0 <commit>`. push하지 않는다.
+   - README가 한 번도 commit된 적이 없으면 멈춘다. README를 먼저 만들어 commit하면 그 commit이 `v0.0.0`이 된다고 알린다.
+7. **CLAUDE.md** ✋
    `${CLAUDE_SKILL_DIR}/templates/claude_section.md`의 `{{WORK_BRANCH}}`, `{{RELEASE_PREFIX}}`를 채워 `CLAUDE.md`에 더할 diff를 보인다.
    - CLAUDE.md에 이미 버전 확정 절차가 길게 있으면, 그 절차를 release-version skill로 옮기고 CLAUDE.md는 이 절로 줄이는 diff를 보인다.
    - 대문자나 "IMPORTANT"로 강조하지 않는다.
    승인을 받은 뒤 고친다.
-7. **보고**: 바뀐 파일 목록과 test 결과를 보인다. commit은 이 저장소의 commit 규칙에 따라 사용자에게 묻고 한다.
-8. **사용자에게 남길 일** (Claude가 하지 않는다)
+8. **보고**: 바뀐 파일 목록과 test 결과를 보인다. commit은 이 저장소의 commit 규칙에 따라 사용자에게 묻고 한다.
+9. **사용자에게 남길 일** (Claude가 하지 않는다)
+   - tag `v0.0.0`을 만들었으면 원격에 올린다(`git push origin v0.0.0`).
    - 새 세션을 열고 `git push --dry-run`을 시켜 확인 창이 뜨는지 본다. hook은 지금 세션에는 바로 적용되지 않을 수 있다.
    - 원격에 branch protection을 켠다: 작업 branch와 `<release prefix>*` branch의 force push와 삭제를 막는다. GitHub이면 Settings → Rules → Rulesets.
    - 전역 hook이 따로 있으면 함께 돌 때도 확인 창이 뜨는지 위의 시험으로 본다.
 
-하지 않는 것: tag, push, release branch 생성. 이 skill은 규칙을 넣기만 한다.
+하지 않는 것: `v0.0.0` 밖의 tag, push, release branch 생성. 이 skill은 규칙을 넣기만 한다.
