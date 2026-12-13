@@ -22,7 +22,7 @@ argument-hint: "[작업 branch] [release prefix]"
    - `git status --short`가 비어 있지 않으면 그 목록을 보이고, 이어서 할지 묻는다.
    - 아래 파일이 이미 있는지 본다: `.claude/hooks/git_guard.py`, `tests/test_git_guard.py`, `.claude/skills/release-version/SKILL.md`, `.claude/settings.json`, `CLAUDE.md`.
 2. **준비 단계 정하기** ✋
-   release-version의 2단계에 들어갈 프로젝트별 준비를 묻는다(예: "`pyproject.toml`의 version을 고치고 CHANGELOG에 이번 버전을 쓴다"). 없으면 "없음"으로 둔다.
+   release-version의 2단계는 이전 버전 tag부터 지금 commit까지의 변경을 정리하는 준비다. 이 저장소에서 그 준비로 무엇을 고치는지 묻는다(예: "CHANGELOG에 이번 버전을 쓰고 `pyproject.toml`의 version을 고친다").
 3. **쓸 파일 보이기** ✋
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" . "<작업 branch>" "<release prefix>" "<준비 단계>" --dry-run
