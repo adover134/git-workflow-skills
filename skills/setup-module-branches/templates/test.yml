@@ -1,0 +1,41 @@
+name: test
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+jobs:
+  # 모듈마다 새 runner에서 자기 requirements.txt만 설치하고 자기 test만 돌린다
+  module:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [A, B, C]   # 모듈을 더하면 여기에도 더한다
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest
+  # 저장소 맨 위의 test(예: tests/test_guard.py)
+  shared:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: python -m pytest tests
+  # ruleset의 필수 검사 이름은 이 job(test) 하나다. 모듈 job이 모두 통과해야 통과한다
+  test:
+    needs: [module, shared]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.module.result }}" = success && test "${{ needs.shared.result }}" = success

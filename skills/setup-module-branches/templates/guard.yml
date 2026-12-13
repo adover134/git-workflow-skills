@@ -1,0 +1,21 @@
+name: guard
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      # 검사 파일(guard.sh)은 PR이 아니라 main의 것을 쓴다
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+      - env:
+          PR: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          git fetch -q origin "refs/pull/$PR/head"
+          bash guard.sh HEAD FETCH_HEAD "$BRANCH"
