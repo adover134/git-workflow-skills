@@ -40,7 +40,7 @@ argument-hint: "[작업 branch] [release prefix]"
    - CLAUDE.md에 이미 버전 확정 절차가 길게 있으면, 그 절차를 release-version skill로 옮기고 CLAUDE.md는 이 절로 줄이는 diff를 보인다.
    - 대문자나 "IMPORTANT"로 강조하지 않는다.
    승인을 받은 뒤 고친다.
-8. **보고**: 바뀐 파일 목록과 test 결과를 보인다. commit은 이 저장소의 commit 규칙에 따라 사용자에게 묻고 한다.
+8. **보고**: 바뀐 파일 목록과 test 결과를 보인다. commit은 이 저장소의 commit 규칙에 따라 사용자에게 묻고 한다. 5단계의 test가 만든 `__pycache__/`, `.pytest_cache/`는 commit하지 않는다. `.gitignore`에 없으면 더할지 묻는다.
 9. **사용자에게 남길 일** (Claude가 하지 않는다)
    - tag `v0.0.0`을 만들었으면 원격에 올린다(`git push origin v0.0.0`).
    - 새 세션을 열고 `git push --dry-run`을 시켜 확인 창이 뜨는지 본다. hook은 지금 세션에는 바로 적용되지 않을 수 있다.
