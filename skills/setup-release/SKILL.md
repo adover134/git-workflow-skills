@@ -1,0 +1,44 @@
+---
+name: setup-release
+description: 지금 저장소에 버전 확정 규칙을 넣는다(git 확인 hook, release-version skill, CLAUDE.md 절).
+disable-model-invocation: true
+argument-hint: "[작업 branch] [release prefix]"
+---
+
+지금 저장소에 버전 확정 규칙을 세 층으로 넣는다.
+
+| 층 | 두는 곳 |
+|---|---|
+| 규칙 | `CLAUDE.md`의 "버전과 branch" 절 |
+| 절차 | `.claude/skills/release-version/SKILL.md` (사용자만 부름) |
+| 집행 | `.claude/hooks/git_guard.py` + `.claude/settings.json`의 PreToolUse hook, 원격 branch protection |
+
+인자: 작업 branch `$0`, release prefix `$1`. 비어 있으면 사용자에게 묻는다(예: `main`, `release/`).
+
+각 단계의 결과를 보이고, ✋ 표시가 있는 단계에서는 멈추고 승인을 받는다.
+
+1. **확인**
+   - 저장소 맨 위에서 실행 중인지(`git rev-parse --show-toplevel`), `python3`가 있는지 본다.
+   - `git status --short`가 비어 있지 않으면 그 목록을 보이고, 이어서 할지 묻는다.
+   - 아래 파일이 이미 있는지 본다: `.claude/hooks/git_guard.py`, `tests/test_git_guard.py`, `.claude/skills/release-version/SKILL.md`, `.claude/settings.json`, `CLAUDE.md`.
+2. **준비 단계 정하기** ✋
+   release-version의 2단계에 들어갈 프로젝트별 준비를 묻는다(예: "`pyproject.toml`의 version을 고치고 CHANGELOG에 이번 버전을 쓴다"). 없으면 "없음"으로 둔다.
+3. **쓸 파일 보이기** ✋
+   ```bash
+   python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" . "<작업 branch>" "<release prefix>" "<준비 단계>" --dry-run
+   ```
+   이미 있는 파일이 있다고 나오면 멈춘다. 기존 파일과 `${CLAUDE_SKILL_DIR}/templates/`의 파일을 비교해 보이고, 어떻게 합칠지 사용자에게 묻는다. 덮어쓰지 않는다.
+4. **파일 쓰기**: 같은 명령을 `--dry-run` 없이 실행한다.
+5. **test**: `python3 -m pytest tests/test_git_guard.py -q`. pytest가 없으면 설치를 묻는다. 실패하면 멈추고 보고한다.
+6. **CLAUDE.md** ✋
+   `${CLAUDE_SKILL_DIR}/templates/claude_section.md`의 `{{WORK_BRANCH}}`, `{{RELEASE_PREFIX}}`를 채워 `CLAUDE.md`에 더할 diff를 보인다.
+   - CLAUDE.md에 이미 버전 확정 절차가 길게 있으면, 그 절차를 release-version skill로 옮기고 CLAUDE.md는 이 절로 줄이는 diff를 보인다.
+   - 대문자나 "IMPORTANT"로 강조하지 않는다.
+   승인을 받은 뒤 고친다.
+7. **보고**: 바뀐 파일 목록과 test 결과를 보인다. commit은 이 저장소의 commit 규칙에 따라 사용자에게 묻고 한다.
+8. **사용자에게 남길 일** (Claude가 하지 않는다)
+   - 새 세션을 열고 `git push --dry-run`을 시켜 확인 창이 뜨는지 본다. hook은 지금 세션에는 바로 적용되지 않을 수 있다.
+   - 원격에 branch protection을 켠다: 작업 branch와 `<release prefix>*` branch의 force push와 삭제를 막는다. GitHub이면 Settings → Rules → Rulesets.
+   - 전역 hook이 따로 있으면 함께 돌 때도 확인 창이 뜨는지 위의 시험으로 본다.
+
+하지 않는 것: tag, push, release branch 생성. 이 skill은 규칙을 넣기만 한다.
