@@ -1,0 +1,70 @@
+"""guard.sh와 .claude/module/skeleton.py가 README의 모듈 표를 같게 읽는지 확인한다.
+
+guard.sh(bash)는 PR을 막을 때, skeleton.py(Python)는 test.yml의 matrix, 팀원 설정, 모듈 추가에서 표를 읽는다.
+둘이 다르게 읽으면 guard가 막는 범위와 팀원의 설정이 어긋난다.
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+GUARD = ROOT / "guard.sh"
+sys.path.insert(0, str(ROOT / ".claude" / "module"))
+from skeleton import TABLE_HEAD, TABLE_RULE, modules_of  # noqa: E402
+
+ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+       "HOME": "/tmp", "PATH": "/usr/bin:/bin:/usr/local/bin", "LC_ALL": "C"}
+DIRS = ["web", "B", "docs", ".github"]   # 맨 위 폴더. docs와 .github은 모듈이 아니다
+
+
+def row(name, path, test="true"):
+    return f"| `{name}` | [`{path}/`]({path}/) | 하는 일 | 담당 | 없음 | `{test}` |"
+
+
+def readme(*rows, before="# 시험\n\n## 모듈\n\n", after="\n\n다음 절\n"):
+    return before + "\n".join([TABLE_HEAD, TABLE_RULE, *rows]) + after
+
+
+CASES = {
+    "표 없음": "# 시험\n\n모듈 표가 없다\n",
+    "하위 모듈": readme(row("web", "web"), row("page1", "web/src/pages/page1"), row("B", "B")),
+    "CRLF": readme(row("web", "web"), row("page1", "web/src/pages/page1")).replace("\n", "\r\n"),
+    "머리글만 있고 줄 없음": readme(),
+    "읽을 수 없는 줄만": readme("| 설명만 있는 줄 |"),
+    "칸이 모자란 줄": readme(row("web", "web"), "| `x` | [`x/`](x/) |"),
+    "폴더에 backtick 없음": readme(row("web", "web"), "| `y` | y/ | 하는 일 | 담당 | 없음 | `true` |"),
+    "이름에 backtick 없음": readme("| web | [`web/`](web/) | 하는 일 | 담당 | 없음 | `true` |"),
+    "이름 안의 빈칸": readme(row("my mod", "web")),
+    "칸 앞뒤 빈칸이 많음": readme("|   `web`   |   [`web/`](web/)   | 하는 일 | 담당 | 없음 | `true` |"),
+    "끝에 /가 없는 폴더": readme("| `web` | [`web`](web) | 하는 일 | 담당 | 없음 | `true` |"),
+    "표 뒤에 다른 표": readme(row("web", "web"), after="\n\n| 다른 | 표 |\n|---|---|\n| `z` | [`z/`](z/) |\n"),
+    "표 바로 뒤 빈 줄 없이 글": readme(row("web", "web"), after="\n표 설명\n"),
+    "끝에 | 없는 줄": readme(row("web", "web")[:-2], row("B", "B")),
+    "줄 앞에 빈칸": readme("  " + row("web", "web")),
+}
+
+
+def guard_modules(repo):
+    """guard.sh의 modules()만 꺼내 HEAD에서 실행한다."""
+    script = ("eval \"$(sed -n '/^COMMON=/p;/^HEAD_ROW=/p;/^modules() {/,/^}/p' \"$1\")\"\n"
+              "modules HEAD")
+    out = subprocess.run(["bash", "-c", script, "_", str(GUARD)], cwd=repo, env=ENV,
+                         capture_output=True, text=True, check=True).stdout
+    return [tuple(line.split("\t")) for line in out.splitlines() if line]
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_guard_and_skeleton_read_the_same_table(tmp_path, name):
+    text = CASES[name]
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, env=ENV, check=True)
+    for d in DIRS:
+        (tmp_path / d).mkdir()
+        (tmp_path / d / "a.txt").write_text("a\n")
+    (tmp_path / "README.md").write_bytes(text.encode())
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, env=ENV, check=True)
+    subprocess.run(["git", "commit", "-qm", "표"], cwd=tmp_path, env=ENV, check=True)
+    python = [(m["name"], m["path"]) for m in modules_of(text, DIRS)]
+    assert guard_modules(tmp_path) == python

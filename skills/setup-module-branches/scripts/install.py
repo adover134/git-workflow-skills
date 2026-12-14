@@ -41,6 +41,7 @@ def tree(mods, with_pr):
     lines = [".", "├── README.md            프로젝트와 모듈 표(모듈, 폴더, 부르는 모듈, test)", "├── CLAUDE.md            모듈 규칙",
              "├── .gitignore", "├── guard.sh             모듈 경계 검사",
              "├── tests/test_guard.py  guard.sh의 test",
+             "├── tests/test_module_table.py  guard.sh와 skeleton.py가 모듈 표를 같게 읽는지",
              "├── .github/workflows/   guard.yml, test.yml(모듈 표를 읽어 모듈마다 test), backup.yml(복구 지점 backup/main)" + (", pr.yml" if with_pr else ""),
              "├── .claude/skills/module-setup/  팀원용 skill(/module-setup). clone하면 함께 온다",
              "├── .claude/module/setup.py       팀원 설정과 모듈 추가 script(skeleton.py와 함께)",
@@ -83,6 +84,7 @@ def lead_files(repo, spec, with_pr):
         ".github/workflows/test.yml": text("test.yml"),
         ".github/workflows/backup.yml": text("backup.yml"),
         "tests/test_guard.py": text("test_guard.py"),
+        "tests/test_module_table.py": text("test_module_table.py"),
     }
     for m in spec:
         files.update(module_files(m))

@@ -8,11 +8,13 @@ COMMON=" tests docs shared restore backup data models "     # 모듈이 아닌 �
 HEAD_ROW="| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 
 modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". README의 모듈 표, 표가 없으면 맨 위 폴더
-  table=$(git show "$1:README.md" 2>/dev/null | awk -F'|' -v head="$HEAD_ROW" '
+  table=$(git show "$1:README.md" 2>/dev/null | awk -v head="$HEAD_ROW" '
     { sub(/\r$/, "") }
     $0 == head { on = 1; getline; next }
-    on && /^\|/ { n = $2; gsub(/[ `]/, "", n)
-                  if (match($3, /`[^`]+`/)) { p = substr($3, RSTART + 1, RLENGTH - 2); sub(/\/$/, "", p); print n "\t" p } next }
+    on && /^\|/ { line = $0; gsub(/^[ \t]*\|+|\|+[ \t]*$/, "", line)   # 줄 앞뒤의 | 를 떼고 칸으로 나눈다
+                  if (split(line, c, "|") < 6) next          # 칸이 6개보다 적은 줄은 모듈이 아니다
+                  n = c[1]; gsub(/^[ `]+|[ `]+$/, "", n)     # 이름 앞뒤의 빈칸과 backtick만 뗀다
+                  if (match(c[2], /`[^`]+`/)) { p = substr(c[2], RSTART + 1, RLENGTH - 2); sub(/\/$/, "", p); print n "\t" p } next }
     on { exit }') || true
   if [ -n "$table" ]; then echo "$table"; return; fi
   git ls-tree -d --full-tree --name-only "$1" | while read -r d; do
