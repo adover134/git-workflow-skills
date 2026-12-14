@@ -29,7 +29,7 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
 
 ## 모듈 추가
 
-누구나 할 수 있다. 새 모듈은 `shared/add-<모듈>` branch의 PR로 main에 들어가고, merge는 승인자가 정한다. main에 들어가기 전에는 `<새 모듈>/<작업>` branch를 push할 수 없다(guard가 main에 없는 폴더를 막는다).
+누구나 할 수 있다. 새 모듈은 `shared/add-<모듈>` branch의 PR로 main에 들어가고, merge는 승인자가 정한다. 새 모듈의 작업 branch는 merge된 뒤에 `setup.py branch`로 최신 main에서 만든다. `shared/add-<모듈>`에서 갈라지면 모듈 밖의 변경(`test.yml`, README)까지 함께 올라가 guard가 막는다.
 
 1. **정하기** (묻고): 모듈 이름(영문, 숫자, `_ . -`), 하는 일 한 줄, 담당(모르면 비움), 부르는 모듈(main에 있는 모듈만. 서로 부르지 않게 한다). `python3 .claude/module/setup.py modules`로 지금 모듈을 보인다.
 2. **만들기** (승인 받고): `python3 .claude/module/setup.py add <모듈> "<하는 일>" "<담당>" "<부르는 모듈,...>"`.
