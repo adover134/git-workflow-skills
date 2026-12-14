@@ -44,7 +44,7 @@ argument-hint: "[작업 branch] [release prefix]"
 9. **사용자에게 남길 일** (Claude가 하지 않는다)
    - tag `v0.0.0`을 만들었으면 원격에 올린다(`git push origin v0.0.0`).
    - 새 세션을 열고 `git push --dry-run`을 시켜 확인 창이 뜨는지 본다. hook은 지금 세션에는 바로 적용되지 않을 수 있다.
-   - 원격에 branch protection을 켠다: 작업 branch와 `<release prefix>*` branch의 force push와 삭제를 막는다. GitHub이면 Settings → Rules → Rulesets.
+   - 원격에 branch protection을 켠다: 작업 branch의 force push와 삭제를 막는다. GitHub이면 Settings → Rules → Rulesets. release branch는 `/release-version`만 만들고 tag에서 다시 만들 수 있으므로 따로 보호하지 않는다.
    - 전역 hook이 따로 있으면 함께 돌 때도 확인 창이 뜨는지 위의 시험으로 본다.
 
 하지 않는 것: `v0.0.0` 밖의 tag, push, release branch 생성. 이 skill은 규칙을 넣기만 한다.
