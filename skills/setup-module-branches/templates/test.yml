@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [A, B, C]   # 모듈을 더하면 여기에도 더한다
+        module: [A, B, C]   # 모듈 목록. /module-setup의 모듈 추가가 고친다
     defaults:
       run:
         working-directory: ${{ matrix.module }}

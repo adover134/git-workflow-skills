@@ -14,12 +14,13 @@ argument-hint: "[lead [모듈,...] | member]"
 |---|---|---|
 | 쓰는 것 | 이 skill(plugin 설치 필요) | 저장소 안의 `/module-setup`(clone하면 함께 옴, 설치 필요 없음) |
 | 언제 | 저장소마다 한 번 | 자기 clone마다 한 번 |
-| 하는 일 | 모듈을 정하고 프로젝트 구조를 만들어 원격에 올린다. 검사, workflow, 팀원용 skill을 넣고 GitHub의 main 보호를 켠다 | 맡은 모듈을 고르면 push 전 검사, 다른 모듈 수정 금지, 내 모듈 branch가 생긴다 |
+| 하는 일 | 모듈을 정하고 프로젝트 구조를 만들어 원격에 올린다. 검사, workflow, 팀원용 skill을 넣고 GitHub의 main 보호를 켠다 | 맡은 모듈을 고르면 push 전 검사, 다른 모듈 수정 금지, 내 모듈 branch가 생긴다. 새 모듈을 더하는 PR도 만든다 |
 | 결과가 있는 곳 | 저장소(모두가 함께 씀) | 그 사람의 clone에만(commit하지 않음) |
 
 - **팀원은 clone한 폴더에서 Claude Code를 열기만 하면 된다.** 세션 시작 hook이 "맡은 모듈이 아직 없다"고 알리고, Claude가 모듈을 물어 `/module-setup`을 실행한다. 폴더 신뢰 창에서 신뢰해야 hook이 돈다.
 - **팀장도 모듈을 맡을 수 있다.** 팀장 12단계에서 팀원과 같은 설정을 자기 clone에 한다.
 - **팀원이 설정하지 않아도 규칙은 지켜진다.** 남의 폴더를 바꾼 PR은 GitHub의 `guard`가 막고 merge되지 않는다. 팀원 설정은 그것을 push 전에 내 컴퓨터에서 먼저 알려 준다.
+- **처음에 모든 모듈을 정하지 않아도 된다.** 아는 모듈만으로 시작하고, 나중에 누구나 `/module-setup add <모듈>`로 더한다. 모듈 목록은 README의 모듈 표 한 곳에만 있다.
 - **Claude Code를 쓰지 않는 팀원**은 `python3 .claude/module/setup.py setup <내 모듈>`을 직접 실행한다.
 
 script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `install.py`). 각 단계의 결과를 보이고, ✋ 표시가 있는 단계에서는 멈추고 승인을 받는다.
@@ -80,7 +81,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - 팀원에게 전할 것: 저장소를 clone하고 그 폴더에서 Claude Code를 연다. Claude가 맡은 모듈을 묻는다(plugin 설치는 필요 없다).
    - 모듈마다 `README.md`의 "연결 방법"을 담당자가 채운다.
    - 확인 방법: `<모듈>/시험` branch에서 다른 모듈 파일을 하나 바꿔 PR을 열면 `guard`가 막아야 한다. 자기 폴더만 바꾼 PR은 검사가 모두 통과해야 한다.
-   - 모듈을 더하면 `.github/workflows/test.yml`의 `matrix.module`에도 더한다.
+   - 나중에 모듈이나 팀원이 늘면: 새 모듈은 누구나 `/module-setup add <모듈>`로 `shared/add-<모듈>` PR을 만든다(뼈대, `test.yml`의 module 목록, README의 모듈 표). 새 팀원은 clone하고 `/module-setup`. 기존 팀원의 금지 목록은 다음 세션을 열 때 main에 맞춰진다.
 12. **팀장의 모듈** ✋: 팀장도 모듈을 맡는지 묻는다. 맡으면 `python3 .claude/module/setup.py setup <모듈>`을 실행하고, 첫 작업 branch를 만들지 묻는다(`python3 .claude/module/setup.py branch <작업>`). 이후 팀장도 main이 아니라 `<모듈>/<작업>` branch와 PR로 일한다.
 
 ## 하지 않는 것

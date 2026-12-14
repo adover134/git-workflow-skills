@@ -14,27 +14,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1] / "templates"
 NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "docs", "data", "models"}
 IGNORE = [".env", ".venv/", "data/", "models/", ".claude/settings.local.json", "__pycache__/", ".pytest_cache/"]
-MODULE_README = """# {name}
-
-{role}
-
-| 항목 | 값 |
-|---|---|
-| 담당 | {owner} |
-| 이 모듈이 부르는 모듈 | {depends} |
-| branch | `{name}/<작업>`. 이 폴더 밖은 바꾸지 않는다 |
-
-## 연결 방법
-
-다른 모듈이 부르는 함수마다 이름, 입력, 출력, 오류와 예시 입출력 하나를 적는다.
-"""
-FIRST_TEST = '''"""{m} 모듈의 첫 test. test.yml은 모듈마다 pytest를 돌리므로 모듈마다 test가 하나는 있어야 한다."""
-from pathlib import Path
-
-
-def test_module_has_its_own_requirements():
-    assert (Path(__file__).resolve().parents[1] / "requirements.txt").is_file()
-'''
+sys.path.insert(0, str(HERE / "member"))
+from skeleton import TABLE_HEAD, module_files, readme_row, set_matrix  # noqa: E402
 
 
 def die(msg):
@@ -72,7 +53,7 @@ def tree(mods, with_pr):
              "├── tests/test_guard.py  guard.sh의 test",
              "├── .github/workflows/   guard.yml, test.yml" + (", pr.yml" if with_pr else ""),
              "├── .claude/skills/module-setup/  팀원용 skill(/module-setup). clone하면 함께 온다",
-             "├── .claude/module/setup.py       팀원 설정 script",
+             "├── .claude/module/setup.py       팀원 설정과 모듈 추가 script(skeleton.py와 함께)",
              "├── .claude/hooks/module_session.py  세션 시작 때 내 모듈을 알리거나 정하라고 알린다",
              "├── .claude/settings.json          세션 시작 hook 등록"]
     if with_pr:
@@ -89,9 +70,8 @@ def tree(mods, with_pr):
 
 
 def readme_section(mods):
-    rows = "\n".join(f"| [`{m['name']}/`]({m['name']}/) | {m.get('role', '')} | {m.get('owner', '')} | "
-                     f"{', '.join(m.get('depends', [])) or '없음'} |" for m in mods)
-    return ("## 모듈\n\n| 폴더 | 하는 일 | 담당 | 부르는 모듈 |\n|---|---|---|---|\n" + rows +
+    rows = "\n".join(readme_row(m["name"], m.get("role", ""), m.get("owner", ""), m.get("depends", [])) for m in mods)
+    return ("## 모듈\n\n" + TABLE_HEAD + "\n|---|---|---|---|\n" + rows +
             "\n\n모듈마다 branch 이름 앞부분이 그 폴더다(`<모듈>/<작업>`). 공통 파일은 `shared/<작업>`으로 바꾼다.\n")
 
 
@@ -102,10 +82,8 @@ def text(name):
 def lead_files(repo, spec, with_pr):
     mods = [m["name"] for m in spec]
     first = mods[0]
-    listed = ", ".join(f"{m}/" for m in mods)
-    test_yml = text("test.yml").replace("module: [A, B, C]", "module: [" + ", ".join(mods) + "]")
+    test_yml = set_matrix(text("test.yml"), mods)
     claude = (text("claude_section.md")
-              .replace("모듈은 A/, B/, C/이고", f"모듈은 {listed}이고")
               .replace("(A/login이면 A/만 고친다)", f"({first}/login이면 {first}/만 고친다)")
               .replace("`git add A/`", f"`git add {first}/`"))
     files = {
@@ -115,14 +93,9 @@ def lead_files(repo, spec, with_pr):
         "tests/test_guard.py": text("test_guard.py"),
     }
     for m in spec:
-        n = m["name"]
-        files[f"{n}/README.md"] = MODULE_README.format(
-            name=n, role=m.get("role", ""), owner=m.get("owner", "") or "정하지 않음",
-            depends=", ".join(f"`{d}`" for d in m.get("depends", [])) or "없음")
-        files[f"{n}/requirements.txt"] = None          # 이미 있으면 그대로 둔다
-        files[f"{n}/src/.gitkeep"] = None
-        files[f"{n}/tests/test_layout.py"] = FIRST_TEST.format(m=n)
+        files.update(module_files(m["name"], m.get("role", ""), m.get("owner", ""), m.get("depends", [])))
     files[".claude/module/setup.py"] = text("member/setup.py")
+    files[".claude/module/skeleton.py"] = text("member/skeleton.py")
     files[".claude/hooks/module_session.py"] = text("member/session.py")
     files[".claude/skills/module-setup/SKILL.md"] = text("member/SKILL.md")
     if with_pr:
