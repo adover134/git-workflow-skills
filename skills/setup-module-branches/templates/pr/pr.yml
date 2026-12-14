@@ -71,13 +71,11 @@ jobs:
           REVIEW: ${{ needs.ai-review.outputs.review }}
         run: |
           base=$(git merge-base "$BASE" "$HEAD")
-          folder=${BRANCH%%/*}
           lines=$(git diff --numstat "$base" "$HEAD" | awk '{s+=$1+$2} END {print s+0}')
           sensitive=$(git diff --name-only "$base" "$HEAD" | grep -E '^(\.github/|guard\.sh$|review\.py$|requirements|CLAUDE\.md$)' || true)
-          outside=""
-          if [ -d "$folder" ]; then
-            outside=$(git diff --name-only "$base" "$HEAD" | grep -v "^$folder/" || true)
-          fi
+          # 담당 모듈 밖 변경은 main의 guard.sh로 본다(README 모듈 표의 하위 모듈까지)
+          git show "$BASE:guard.sh" > "$RUNNER_TEMP/guard.sh"
+          outside=$(bash "$RUNNER_TEMP/guard.sh" "$BASE" "$HEAD" "$BRANCH" 2>&1 >/dev/null || true)
           {
             echo '<!-- pr-report -->'
             echo '## 변경 보고서 (자동)'
@@ -85,7 +83,7 @@ jobs:
             echo "| 항목 | 값 |"
             echo "|---|---|"
             echo "| 바뀐 줄 수 | $lines $( [ "$lines" -gt 400 ] && echo '🔴 400줄 초과: 나눌 수 있는지 본다' ) |"
-            echo "| 담당 폴더 밖 변경 | ${outside:+🔴 있음}${outside:-없음} |"
+            echo "| 담당 모듈 밖 변경 | ${outside:+🔴 있음: guard 검사의 내용을 본다}${outside:-없음} |"
             echo "| 민감한 파일 | ${sensitive:+🔴 있음: 한 줄씩 직접 본다}${sensitive:-없음} |"
             echo
             echo '<details><summary>바뀐 파일</summary>'
