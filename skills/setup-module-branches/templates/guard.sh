@@ -9,6 +9,7 @@ HEAD_ROW="| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 
 modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". README의 모듈 표, 표가 없으면 맨 위 폴더
   table=$(git show "$1:README.md" 2>/dev/null | awk -F'|' -v head="$HEAD_ROW" '
+    { sub(/\r$/, "") }
     $0 == head { on = 1; getline; next }
     on && /^\|/ { n = $2; gsub(/[ `]/, "", n)
                   if (match($3, /`[^`]+`/)) { p = substr($3, RSTART + 1, RLENGTH - 2); sub(/\/$/, "", p); print n "\t" p } next }
@@ -41,15 +42,16 @@ check() {  # $1=main  $2=commit  $3=branch 이름
   count=$(git diff --no-renames --diff-filter=D --name-only "$base" "$2" | wc -l)
   [ "$count" -le 20 ] || stop "파일을 $count개 지웁니다(최대 20개)"
 
+  [[ $3 == */* ]] || stop "branch 이름을 '모듈/작업', 'shared/작업', 'restore/작업'으로 지으세요: $3"
   [ "$folder" != restore ] || return 0     # 복구 PR(사고 복구). 폴더 소멸과 대량 삭제만 본다. 승인자가 확인한다
   mods=$(modules "$1")
   changed=$(git -c core.quotePath=false diff --no-renames --name-only "$base" "$2")
   bad=""
   if [ "$folder" = shared ]; then          # 공통 파일과 새 모듈만. main에 있는 모듈의 파일은 그 담당 branch로
-    new=""                                 # 이 branch의 표에 새로 있고, main에 없는 폴더인 모듈
+    new=""                                 # 이 branch의 표에 새로 있는 이름이고, main에 없는 폴더인 모듈
     while IFS=$'\t' read -r n p; do
       [ -n "$p" ] || continue
-      grep -qxF -- "$n"$'\t'"$p" <<< "$mods" || git cat-file -e "$1:$p" 2>/dev/null || new+="$n"$'\t'"$p"$'\n'
+      named "$n" "$mods" || git cat-file -e "$1:$p" 2>/dev/null || new+="$n"$'\t'"$p"$'\n'
     done <<< "$(modules "$2")"
     while IFS= read -r f; do
       [ -n "$f" ] || continue
@@ -59,7 +61,6 @@ check() {  # $1=main  $2=commit  $3=branch 이름
     [ -z "$bad" ] || stop "shared/ branch는 모듈의 파일을 바꿀 수 없습니다. 그 모듈의 branch로 바꾸세요:
 $bad"
   else
-    [[ $3 == */* ]] || stop "branch 이름을 '모듈/작업', 'shared/작업', 'restore/작업'으로 지으세요: $3"
     named "$folder" "$mods" ||
       stop "main에 $folder 모듈이 없습니다. 새 모듈은 shared/add-$folder PR로 더하고, 공통 파일은 shared/ branch로 바꾸세요"
     while IFS= read -r f; do

@@ -382,6 +382,32 @@ def test_unknown_module_in_table_is_blocked(nested):
     assert "shared/add-page9" in result.stderr
 
 
+def test_shared_branch_cannot_reuse_module_name(nested):
+    branch(nested, "shared/sneak")
+    (nested / "web/src/pages/page1/index.tsx").write_text("// 바꿈\n")
+    (nested / "README.md").write_text(table(NESTED + [("page1", "nope")]))
+    commit_all(nested, "있는 이름으로 새 줄")
+    result = guard(nested, "shared/sneak")
+    assert result.returncode == 1
+    assert "(page1)" in result.stderr
+
+
+def test_crlf_readme_is_read(nested):
+    git(nested, "switch", "-q", "main")
+    (nested / "README.md").write_bytes(table(NESTED).replace("\n", "\r\n").encode())
+    commit_all(nested, "CRLF")
+    result = change(nested, "web/x", "web/src/pages/page1/index.tsx")
+    assert result.returncode == 1
+    assert "(page1)" in result.stderr
+
+
+def test_branch_named_shared_without_work_is_blocked(repo):
+    branch(repo, "shared")
+    (repo / "README.md").write_text("new\n")
+    commit_all(repo, "이름만 shared")
+    assert guard(repo, "shared").returncode == 1
+
+
 # --- pre-push hook 방식 ---
 
 def test_hook_blocks_push_to_main(repo):

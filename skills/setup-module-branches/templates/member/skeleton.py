@@ -54,8 +54,9 @@ def problems(mods):
         parts = p.split("/")
         if not all(re.fullmatch(NAME, s) for s in parts) or parts[0] in NOT_MODULES:
             out.append(f"{n}의 폴더 {p!r}: 영문, 숫자, _ . -로 된 경로이고 공통 폴더나 점으로 시작하는 폴더 안이 아니어야 한다")
-        if "|" in m["test"] or "`" in m["test"]:
-            out.append(f"{n}의 test 명령에는 | 와 ` 를 쓸 수 없다(README 표가 깨진다). 여러 명령은 && 로 잇는다")
+        cells = [m["name"], m["path"], m["role"], m["owner"], m["test"], *m["depends"]]
+        if any(c in x for x in cells for c in "|`\n\r"):
+            out.append(f"{n}: 표에 적는 값에는 | ` 줄바꿈을 쓸 수 없다(README 표가 깨진다). 여러 명령은 && 로 잇는다")
         unknown = [d for d in m["depends"] if d not in names or d == n]
         if unknown:
             out.append(f"{n}이 부르는 모듈 중 없는 것: {unknown}")
@@ -88,7 +89,7 @@ def table_section(mods):
 
 
 def read_table(readme):
-    """README의 모듈 표. 표가 없으면 None."""
+    """README의 모듈 표. 표가 없거나 읽을 줄이 없으면 None(guard.sh와 같다)."""
     lines = (readme or "").splitlines()
     if TABLE_HEAD not in lines:
         return None
@@ -102,7 +103,7 @@ def read_table(readme):
             continue
         deps = [d.strip() for d in cells[4].split(",") if d.strip() and d.strip() != "없음"]
         out.append(module(cells[0].strip("`"), path.group(1), cells[2], cells[3], deps, cells[5].strip("`")))
-    return out
+    return out or None
 
 
 def modules_of(readme, top_dirs):
