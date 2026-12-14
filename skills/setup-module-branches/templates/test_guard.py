@@ -75,9 +75,21 @@ def test_own_folder_change_passes(repo):
 def test_shared_branch_may_change_top_files(repo):
     branch(repo, "shared/readme")
     (repo / "README.md").write_text("new\n")
-    (repo / "B" / "code.py").write_text("# B2\n")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_x.py").write_text("\n")
     commit_all(repo, "공통 변경")
-    assert guard(repo, "shared/readme").returncode == 0
+    result = guard(repo, "shared/readme")
+    assert result.returncode == 0, result.stderr
+
+
+def test_shared_branch_may_add_new_module(repo):
+    branch(repo, "shared/add-D")
+    (repo / "D").mkdir()
+    (repo / "D" / "code.py").write_text("# D\n")
+    (repo / "README.md").write_text("A, B, C, D\n")
+    commit_all(repo, "D 모듈 추가")
+    result = guard(repo, "shared/add-D")
+    assert result.returncode == 0, result.stderr
 
 
 def test_deleting_up_to_20_files_in_own_folder_passes(repo):
@@ -211,6 +223,36 @@ def test_branch_without_folder_prefix_is_blocked(repo):
     (repo / "A" / "login.py").write_text("x = 1\n")
     commit_all(repo, "이름 없는 branch")
     assert guard(repo, "login").returncode == 1
+
+
+def test_shared_branch_changing_module_is_blocked(repo):
+    branch(repo, "shared/fix")
+    (repo / "README.md").write_text("new\n")
+    (repo / "B" / "code.py").write_text("# B2\n")
+    commit_all(repo, "공통 변경에 B를 섞음")
+    result = guard(repo, "shared/fix")
+    assert result.returncode == 1
+    assert "B/code.py" in result.stderr
+
+
+def test_new_folder_without_module_addition_is_blocked(repo):
+    branch(repo, "X/start")
+    (repo / "X").mkdir()
+    (repo / "X" / "code.py").write_text("# X\n")
+    commit_all(repo, "main에 없는 모듈")
+    result = guard(repo, "X/start")
+    assert result.returncode == 1
+    assert "shared/add-X" in result.stderr
+
+
+def test_common_folder_is_not_a_module(repo):
+    (repo / "docs").mkdir()
+    (repo / "docs" / "a.md").write_text("a\n")
+    commit_all(repo, "docs 추가")
+    branch(repo, "docs/fix")
+    (repo / "docs" / "a.md").write_text("b\n")
+    commit_all(repo, "docs 변경")
+    assert guard(repo, "docs/fix").returncode == 1
 
 
 def test_unrelated_history_is_blocked(repo):

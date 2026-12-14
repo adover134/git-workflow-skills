@@ -4,6 +4,13 @@
 set -euo pipefail
 export LC_ALL=C
 stop() { echo "guard 막음: $1" >&2; exit 1; }
+COMMON=" tests docs shared data models "     # 모듈이 아닌 맨 위 폴더(점으로 시작하는 폴더도 모듈이 아님)
+
+modules() {  # $1=commit. 그 commit의 맨 위 모듈 폴더
+  git ls-tree -d --full-tree --name-only "$1" | while read -r d; do
+    [[ $d == .* || $COMMON == *" $d "* ]] || echo "$d"
+  done
+}
 
 check() {  # $1=main  $2=commit  $3=branch 이름
   base=$(git merge-base "$1" "$2") || stop "main과 이어진 기록이 없습니다"
@@ -16,9 +23,17 @@ check() {  # $1=main  $2=commit  $3=branch 이름
   count=$(git diff --no-renames --diff-filter=D --name-only "$base" "$2" | wc -l)
   [ "$count" -le 20 ] || stop "파일을 $count개 지웁니다(최대 20개)"
 
-  if [ "$folder" != shared ]; then
-    [ "$(git cat-file -t "$2:$folder" 2>/dev/null || true)" = tree ] ||
-      stop "branch 이름을 '폴더이름/작업' 또는 'shared/작업'으로 지으세요: $3"
+  if [ "$folder" = shared ]; then          # 공통 파일과 새 모듈 폴더만. main에 있는 모듈은 그 담당 branch로
+    pats=(); for m in $(modules "$1"); do pats+=(":(top)$m/"); done
+    inside=""
+    [ ${#pats[@]} -eq 0 ] ||
+      inside=$(git -c core.quotePath=false diff --no-renames --name-only "$base" "$2" -- "${pats[@]}")
+    [ -z "$inside" ] || stop "shared/ branch는 모듈 폴더를 바꿀 수 없습니다. 그 모듈의 branch로 바꾸세요:
+$inside"
+  else
+    [[ $3 == */* ]] || stop "branch 이름을 '모듈/작업' 또는 'shared/작업'으로 지으세요: $3"
+    modules "$1" | grep -qxF -- "$folder" ||
+      stop "main에 $folder/ 모듈이 없습니다. 새 모듈은 shared/add-$folder PR로 더하고, 공통 파일은 shared/ branch로 바꾸세요"
     outside=$(git -c core.quotePath=false diff --no-renames --name-only "$base" "$2" \
               -- ':(top)' ":(top,exclude)$folder")
     [ -z "$outside" ] || stop "$folder/ 밖의 파일이 바뀝니다:

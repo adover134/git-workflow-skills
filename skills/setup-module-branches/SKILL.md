@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: "[lead [모듈,...] | member]"
 ---
 
-모듈마다 폴더 하나(`A/`, `B/` …)를 맡고, branch 이름 앞부분이 그 폴더다(`A/login`은 `A/`만 바꾼다). 공통 파일은 `shared/작업` branch로 바꾼다.
+모듈마다 폴더 하나(`A/`, `B/` …)를 맡고, branch 이름 앞부분이 그 폴더다(`A/login`은 `A/`만 바꾼다). 공통 파일(맨 위 파일, `.github/`, `tests/`, `docs/` 등)은 `shared/작업` branch로 바꾸고, 이 branch는 main에 있는 모듈 폴더를 바꿀 수 없다. 새 모듈은 `shared/add-<모듈>`로 더하고, main에 없는 폴더의 `<폴더>/작업` branch는 막힌다.
 검사와 test, AI 리뷰는 GitHub의 컴퓨터에서 돈다. merge 여부는 사람이 정하고, 승인한 뒤에는 검사가 끝나면 GitHub이 merge한다.
 
 ## 팀장과 팀원
