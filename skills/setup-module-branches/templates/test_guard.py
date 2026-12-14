@@ -92,6 +92,15 @@ def test_shared_branch_may_add_new_module(repo):
     assert result.returncode == 0, result.stderr
 
 
+def test_restore_branch_may_change_modules(repo):
+    branch(repo, "restore/B")
+    (repo / "B" / "code.py").write_text("# B 예전 내용\n")
+    (repo / "C" / "code.py").write_text("# C 예전 내용\n")
+    commit_all(repo, "B, C 복구")
+    result = guard(repo, "restore/B")
+    assert result.returncode == 0, result.stderr
+
+
 def test_deleting_up_to_20_files_in_own_folder_passes(repo):
     for i in range(20):
         (repo / "A" / f"f{i}.py").write_text("\n")
@@ -205,6 +214,13 @@ def test_whole_folder_disappearing_is_blocked_even_on_shared(repo):
     result = guard(repo, "shared/cleanup")
     assert result.returncode == 1
     assert "C" in result.stderr
+
+
+def test_whole_folder_disappearing_is_blocked_even_on_restore(repo):
+    branch(repo, "restore/x")
+    shutil.rmtree(repo / "C")
+    commit_all(repo, "C 삭제")
+    assert guard(repo, "restore/x").returncode == 1
 
 
 def test_deleting_more_than_20_files_is_blocked(repo):

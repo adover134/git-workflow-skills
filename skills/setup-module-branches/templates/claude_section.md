@@ -2,6 +2,6 @@
 - 모듈 목록은 README의 "모듈" 표 하나에만 둔다. main에는 모든 모듈이 있다. branch 이름 앞부분이 담당 폴더다(A/login이면 A/만 고친다).
 - 모듈 추가는 `/module-setup`의 "모듈 추가"로 `shared/add-<모듈>` branch와 PR을 만든다. 폴더만 손으로 만들지 않는다.
 - 안 보이는 폴더는 sparse-checkout으로 숨긴 것이다. `git sparse-checkout list`로 확인한다. 다시 만들거나 삭제를 commit하지 않는다.
-- 공통 파일(맨 위 파일, `.github/`, `tests/`, `docs/`)은 `shared/<작업>` branch로 바꾼다. 이 branch로도 다른 모듈 폴더는 바꿀 수 없다.
+- 공통 파일(맨 위 파일, `.github/`, `tests/`, `docs/`)은 `shared/<작업>` branch로 바꾼다. 이 branch로도 다른 모듈 폴더는 바꿀 수 없다. 여러 모듈을 예전 상태로 되돌리는 사고 복구만 `restore/<작업>` branch로 하고, 사용자에게 먼저 묻는다.
 - 담당 폴더 밖을 바꿔야 하면 멈추고 묻는다. stage는 `git add A/`처럼 폴더를 지정한다.
 - main에 push, force push, `--no-verify`, `-s ours`, `--allow-unrelated-histories`를 쓰지 않는다.

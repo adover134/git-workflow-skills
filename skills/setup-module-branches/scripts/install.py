@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1] / "templates"
-NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "docs", "data", "models"}
+NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "docs", "data", "models"}
 IGNORE = [".env", ".venv/", "data/", "models/", ".claude/settings.local.json", "__pycache__/", ".pytest_cache/"]
 sys.path.insert(0, str(HERE / "member"))
 from skeleton import TABLE_HEAD, module_files, readme_row, set_matrix  # noqa: E402
