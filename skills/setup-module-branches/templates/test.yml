@@ -5,23 +5,34 @@ on:
   push:
     branches: [main]
 jobs:
-  # 모듈마다 새 runner에서 자기 requirements.txt만 설치하고 자기 test만 돌린다
+  # README의 모듈 표에서 모듈마다 폴더와 test 명령을 읽는다(표가 없으면 맨 위 폴더마다 pytest)
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.read.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: echo "matrix=$(python3 .claude/module/skeleton.py matrix)" >> "$GITHUB_OUTPUT"
+  # 모듈마다 새 runner에서 그 폴더의 test 명령을 돌린다
   module:
+    needs: plan
+    name: module (${{ matrix.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        module: [A, B, C]   # 모듈 목록. /module-setup의 모듈 추가가 고친다
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     defaults:
       run:
-        working-directory: ${{ matrix.module }}
+        working-directory: ${{ matrix.path }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt pytest
-      - run: python -m pytest
+      - env:
+          TEST: ${{ matrix.test }}
+        run: eval "$TEST"
   # 저장소 맨 위의 test(예: tests/test_guard.py)
   shared:
     runs-on: ubuntu-latest
@@ -34,8 +45,8 @@ jobs:
       - run: python -m pytest tests
   # ruleset의 필수 검사 이름은 이 job(test) 하나다. 모듈 job이 모두 통과해야 통과한다
   test:
-    needs: [module, shared]
+    needs: [plan, module, shared]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.module.result }}" = success && test "${{ needs.shared.result }}" = success
+      - run: test "${{ needs.plan.result }}" = success && test "${{ needs.module.result }}" = success && test "${{ needs.shared.result }}" = success

@@ -7,52 +7,41 @@
   python3 install.py ruleset-backup                       backup/*의 삭제와 force push를 막는 ruleset JSON
 """
 import json
-import re
 import stat
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1] / "templates"
-NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "backup", "docs", "data", "models"}
 IGNORE = [".env", ".venv/", "data/", "models/", ".claude/settings.local.json", "__pycache__/", ".pytest_cache/"]
 sys.path.insert(0, str(HERE / "member"))
-from skeleton import TABLE_HEAD, module_files, readme_row, set_matrix  # noqa: E402
+from skeleton import PY_TEST, module, module_files, problems, table_section  # noqa: E402
 
 
 def die(msg):
     sys.exit(msg)
 
 
-def check_modules(mods):
-    bad = [m for m in mods if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", m) or m in NOT_MODULES]
-    if not mods or bad:
-        die(f"모듈 이름은 영문, 숫자, _ . -만 쓰고, {sorted(NOT_MODULES)}는 쓸 수 없습니다: {bad or '(비어 있음)'}")
-    if len(set(mods)) != len(mods):
-        die("모듈 이름이 겹칩니다")
-
-
 def load_spec(path):
-    """설계 파일(`-`이면 stdin): {"modules": [{"name", "role", "owner", "depends": [...]}]}"""
+    """설계 파일(`-`이면 stdin):
+    {"modules": [{"name", "role", "owner", "depends": [...], "path": 폴더(기본 name), "test": 명령(기본 pytest)}]}
+    하위 모듈은 path를 상위 모듈 안에 둔다(예: {"name": "page1", "path": "web/src/pages/page1"})."""
     try:
         text = sys.stdin.read() if path == "-" else Path(path).read_text()
-        spec = json.loads(text)
-        mods = spec["modules"]
-        names = [m["name"] for m in mods]
-    except (OSError, ValueError, KeyError, TypeError) as e:
+        mods = [module(m["name"], m.get("path", ""), m.get("role", ""), m.get("owner", ""),
+                       m.get("depends", []), m.get("test", "")) for m in json.loads(text)["modules"]]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         die(f"설계 파일을 읽지 못했습니다({e}). 형식: {load_spec.__doc__}")
-    check_modules(names)
-    for m in mods:
-        unknown = [d for d in m.get("depends", []) if d not in names or d == m["name"]]
-        if unknown:
-            die(f"{m['name']}의 depends에 없는 모듈이 있습니다: {unknown}")
+    bad = problems(mods) + ([] if mods else ["모듈이 하나도 없습니다"])
+    if bad:
+        die("\n".join(bad))
     return mods
 
 
 def tree(mods, with_pr):
-    lines = [".", "├── README.md            프로젝트와 모듈 표", "├── CLAUDE.md            모듈 규칙",
-             "├── .gitignore", "├── guard.sh             폴더 경계 검사",
+    lines = [".", "├── README.md            프로젝트와 모듈 표(모듈, 폴더, 부르는 모듈, test)", "├── CLAUDE.md            모듈 규칙",
+             "├── .gitignore", "├── guard.sh             모듈 경계 검사",
              "├── tests/test_guard.py  guard.sh의 test",
-             "├── .github/workflows/   guard.yml, test.yml, backup.yml(복구 지점 backup/main)" + (", pr.yml" if with_pr else ""),
+             "├── .github/workflows/   guard.yml, test.yml(모듈 표를 읽어 모듈마다 test), backup.yml(복구 지점 backup/main)" + (", pr.yml" if with_pr else ""),
              "├── .claude/skills/module-setup/  팀원용 skill(/module-setup). clone하면 함께 온다",
              "├── .claude/module/setup.py       팀원 설정과 모듈 추가 script(skeleton.py와 함께)",
              "├── .claude/hooks/module_session.py  세션 시작 때 내 모듈을 알리거나 정하라고 알린다",
@@ -60,20 +49,23 @@ def tree(mods, with_pr):
     if with_pr:
         lines += ["├── .github/pull_request_template.md", "├── review.py            AI 리뷰"]
     for i, m in enumerate(mods):
-        last = i == len(mods) - 1
-        head, pad = ("└── ", "    ") if last else ("├── ", "│   ")
-        lines += [f"{head}{m['name']}/  {m.get('role', '')}",
-                  f"{pad}├── README.md        역할, 담당, 연결 방법",
-                  f"{pad}├── requirements.txt 이 모듈의 가상환경({m['name']}/.venv)에 설치",
-                  f"{pad}├── src/.gitkeep     code를 둘 곳",
-                  f"{pad}└── tests/test_layout.py"]
+        head, pad = ("└── ", "    ") if i == len(mods) - 1 else ("├── ", "│   ")
+        lines.append(f"{head}{m['path']}/  {m['name']}: {m['role']}")
+        if m["test"] == PY_TEST:
+            lines += [f"{pad}├── README.md        역할, 담당, 연결 방법",
+                      f"{pad}├── requirements.txt 이 모듈의 가상환경({m['path']}/.venv)에 설치",
+                      f"{pad}├── src/.gitkeep     code를 둘 곳",
+                      f"{pad}└── tests/test_layout.py"]
+        else:
+            lines.append(f"{pad}└── README.md        역할, 담당, 연결 방법. test: {m['test']}")
     return "\n".join(lines)
 
 
 def readme_section(mods):
-    rows = "\n".join(readme_row(m["name"], m.get("role", ""), m.get("owner", ""), m.get("depends", [])) for m in mods)
-    return ("## 모듈\n\n" + TABLE_HEAD + "\n|---|---|---|---|\n" + rows +
-            "\n\n모듈마다 branch 이름 앞부분이 그 폴더다(`<모듈>/<작업>`). 공통 파일은 `shared/<작업>`으로 바꾼다.\n")
+    return ("## 모듈\n\n" + table_section(mods) +
+            "\n\nbranch 이름 앞부분이 모듈 이름이다(`<모듈>/<작업>`). 그 branch는 그 모듈의 폴더만 바꾸고, "
+            "폴더 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 공통 파일은 `shared/<작업>`으로 바꾼다. "
+            "test는 그 모듈의 폴더에서 실행한다.\n")
 
 
 def text(name):
@@ -81,21 +73,19 @@ def text(name):
 
 
 def lead_files(repo, spec, with_pr):
-    mods = [m["name"] for m in spec]
-    first = mods[0]
-    test_yml = set_matrix(text("test.yml"), mods)
+    first = spec[0]
     claude = (text("claude_section.md")
-              .replace("(A/login이면 A/만 고친다)", f"({first}/login이면 {first}/만 고친다)")
-              .replace("`git add A/`", f"`git add {first}/`"))
+              .replace("(A/login이면 A 모듈의 폴더만 고친다)", f"({first['name']}/login이면 {first['name']} 모듈의 폴더만 고친다)")
+              .replace("`git add A/`", f"`git add {first['path']}/`"))
     files = {
         "guard.sh": text("guard.sh"),
         ".github/workflows/guard.yml": text("guard.yml"),
-        ".github/workflows/test.yml": test_yml,
+        ".github/workflows/test.yml": text("test.yml"),
         ".github/workflows/backup.yml": text("backup.yml"),
         "tests/test_guard.py": text("test_guard.py"),
     }
     for m in spec:
-        files.update(module_files(m["name"], m.get("role", ""), m.get("owner", ""), m.get("depends", [])))
+        files.update(module_files(m))
     files[".claude/module/setup.py"] = text("member/setup.py")
     files[".claude/module/skeleton.py"] = text("member/skeleton.py")
     files[".claude/hooks/module_session.py"] = text("member/session.py")

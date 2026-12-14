@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: "[lead [모듈,...] | member]"
 ---
 
-모듈마다 폴더 하나(`A/`, `B/` …)를 맡고, branch 이름 앞부분이 그 폴더다(`A/login`은 `A/`만 바꾼다). 공통 파일(맨 위 파일, `.github/`, `tests/`, `docs/` 등)은 `shared/작업` branch로 바꾸고, 이 branch는 main에 있는 모듈 폴더를 바꿀 수 없다. 새 모듈은 `shared/add-<모듈>`로 더하고, main에 없는 폴더의 `<폴더>/작업` branch는 막힌다. 사고 복구(지운 모듈 되살리기, 덮인 main 되돌리기)만 `restore/작업` branch로 모듈 폴더를 바꿀 수 있고, merge는 승인자가 확인한다.
+모듈마다 폴더 하나를 맡고, branch 이름 앞부분이 모듈 이름이다(`A/login`은 A의 폴더만 바꾼다). 모듈의 폴더는 README의 모듈 표에 적는다. 모듈 안에 다른 모듈(하위 모듈)을 둘 수 있다. 예: React 진입점 `web/` 안에 페이지 `web/src/pages/page1/`, `web/src/pages/page2/`를 각자 맡는다. 파일의 담당은 그 파일을 담은 가장 깊은 모듈이라, `web/`의 담당도 페이지 폴더는 바꿀 수 없다. 공통 파일(맨 위 파일, `.github/`, `tests/`, `docs/` 등)은 `shared/작업` branch로 바꾸고, 이 branch는 main에 있는 모듈의 파일을 바꿀 수 없다. 새 모듈은 `shared/add-<모듈>`로 더하고, 표에 없는 모듈의 `<모듈>/작업` branch는 막힌다. 사고 복구(지운 모듈 되살리기, 덮인 main 되돌리기)만 `restore/작업` branch로 모듈 폴더를 바꿀 수 있고, merge는 승인자가 확인한다.
 검사와 test, AI 리뷰는 GitHub의 컴퓨터에서 돈다. merge 여부는 사람이 정하고, 승인한 뒤에는 검사가 끝나면 GitHub이 merge한다.
 
 ## 팀장과 팀원
@@ -35,8 +35,11 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
 ## 팀장
 
 1. **모듈 정하기** ✋: 가장 먼저 묻는다. 인자(`$1`)에 모듈 목록이 있으면 그것을 보이고 확인한다.
-   - 모듈 이름(폴더 이름). 영문, 숫자, `_ . -`만 쓴다. `shared`, `tests`, `docs`, `data`, `models`, 점으로 시작하는 이름은 쓸 수 없다.
-   - 모듈마다 하는 일 한 줄, 담당자(모르면 비워 둔다), 부르는 모듈(의존 방향. 예: `web`이 `core`를 부른다. 서로 부르지 않게 한다).
+   - 모듈 이름. 영문, 숫자, `_ . -`만 쓴다. `shared`, `tests`, `docs`, `data`, `models`, 점으로 시작하는 이름은 쓸 수 없다. 저장소 전체에서 겹치면 안 된다.
+   - 폴더. 기본은 맨 위의 `<모듈 이름>/`. 하위 모듈이면 상위 모듈 안의 경로(예: `web/src/pages/page1`).
+   - 모듈마다 하는 일 한 줄, 담당자(모르면 비워 둔다. 조장, PM, 팀원 누구든 된다), 부르는 모듈(의존 방향. 예: `web`이 `core`를 부른다. 서로 부르지 않게 한다).
+   - test 명령. 그 모듈의 폴더에서 실행한다. 기본은 `pip install -r requirements.txt pytest && python -m pytest`. 다른 언어면 직접 정한다(예: React 페이지 `cd ../../.. && npm ci && npx vitest run src/pages/page1`). `|`와 `` ` ``는 쓸 수 없고 여러 명령은 `&&`로 잇는다. 기본 test가 아니면 뼈대는 그 폴더의 `README.md`만 만든다.
+   - 하위 모듈을 두는 React 같은 진입점이면, router가 페이지 폴더를 자동으로 읽게(예: `import.meta.glob('./pages/*/index.tsx')`) 권한다. 페이지를 router 파일에 직접 import하면 페이지를 더할 때마다 진입점 담당의 PR이 필요하고, 페이지를 숨긴 clone에서 build가 깨진다.
 2. **확인**
    - 저장소 맨 위인지(`git rev-parse --show-toplevel`), git이 2.37 이상인지, `python3`와 `gh`가 있는지 본다.
    - 원격이 GitHub인지(`gh repo view --json nameWithOwner,visibility,isPrivate`) 본다. 🔴 무료 계정의 private 저장소는 main 보호가 강제되지 않는다. 그렇다면 public으로 바꾸거나 Pro 계정에 두는 방법을 알리고, 이어서 할지 묻는다. 원격이 없으면 GitHub에 저장소를 만들지 묻는다.
@@ -51,10 +54,12 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" lead . - [--with-pr] --dry-run <<'EOF'
    {"modules": [{"name": "core", "role": "계산", "owner": "b", "depends": []},
-                {"name": "web", "role": "화면", "owner": "a", "depends": ["core"]}]}
+                {"name": "web", "role": "화면", "owner": "a", "depends": ["core"], "test": "npm ci && npm test"},
+                {"name": "page1", "path": "web/src/pages/page1", "role": "페이지 1", "owner": "b",
+                 "test": "cd ../../.. && npm ci && npx vitest run src/pages/page1"}]}
    EOF
    ```
-   이 명령이 만들 폴더 구조와 파일 목록을 출력한다. 모듈마다 `README.md`(하는 일, 담당, 부르는 모듈, 연결 방법을 적을 자리), `requirements.txt`(가상환경은 모듈마다 따로), `src/.gitkeep`(빈 폴더도 원격에 보이게), `tests/test_layout.py`(모듈마다 test가 하나는 있어야 test.yml이 통과한다)가 생긴다. 맨 위에는 검사 파일, workflow, `.gitignore`, 팀원용 `/module-setup` skill과 그 script, 세션 시작 hook(`.claude/settings.json`)이 생긴다.
+   이 명령이 만들 폴더 구조와 파일 목록을 출력한다. 기본 test(pytest)인 모듈마다 `README.md`(하는 일, 담당, 부르는 모듈, 연결 방법을 적을 자리), `requirements.txt`(가상환경은 모듈마다 따로), `src/.gitkeep`(빈 폴더도 원격에 보이게), `tests/test_layout.py`(모듈마다 test가 하나는 있어야 test.yml이 통과한다)가 생긴다. 다른 test의 모듈에는 `README.md`만 생긴다. `test.yml`은 README의 모듈 표를 읽어 모듈마다 그 폴더에서 test 명령을 돌린다. 맨 위에는 검사 파일, workflow, `.gitignore`, 팀원용 `/module-setup` skill과 그 script, 세션 시작 hook(`.claude/settings.json`)이 생긴다.
    구조를 보이고 고칠 것을 묻는다. 고치면 JSON을 고쳐 다시 보인다. 이미 있는 파일이 있다고 나오면 멈추고, 기존 파일과 `${CLAUDE_SKILL_DIR}/templates/`를 비교해 어떻게 합칠지 묻는다. 덮어쓰지 않는다.
 5. **구조 만들기**: 같은 JSON으로 같은 명령을 `--dry-run` 없이.
 6. **README.md와 CLAUDE.md** ✋: 4단계가 출력한 "모듈" 절(모듈 표)을 `README.md`에, "모듈 규칙" 절을 `CLAUDE.md`에 더할 diff를 보이고, 승인을 받은 뒤 고친다. 파일이 없으면 새로 만든다.
@@ -67,7 +72,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
      cp "${CLAUDE_SKILL_DIR}/templates/guard.sh" guard.sh
      cmp guard.sh "${CLAUDE_SKILL_DIR}/templates/guard.sh"
      ```
-   - 모듈마다 `(cd <모듈> && python3 -m pytest -q)`.
+   - 모듈마다 `(cd <폴더> && <test 명령>)`. 기본 test가 아닌 모듈은 그 언어의 뼈대(예: `package.json`)를 담당자가 만들기 전까지 실패할 수 있다. 그렇다면 실패한 모듈을 알리고, 뼈대를 만들지 test 명령을 고칠지 묻는다.
    실패하면 멈추고 보고한다.
 8. **.gitignore 확인**: `git status --short --untracked-files=all`에 캐시나 도구 상태 폴더(예: `.omc/`)가 보이면 `.gitignore`에 더할지 묻는다.
 9. **원격에 올리기** ✋: 바뀐 파일을 이 저장소의 commit 규칙에 따라 commit하고 main에 push한다. main에 직접 올리는 push는 main 보호를 켜기 전, 이 한 번뿐이다. push 전에 비밀값이 없는지 본다. push 뒤 `git ls-tree -r --name-only origin/main`으로 원격에 구조가 그대로 있는지 보인다.
@@ -82,7 +87,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - 팀원에게 전할 것: 저장소를 clone하고 그 폴더에서 Claude Code를 연다. Claude가 맡은 모듈을 묻는다(plugin 설치는 필요 없다).
    - 모듈마다 `README.md`의 "연결 방법"을 담당자가 채운다.
    - 확인 방법: `<모듈>/시험` branch에서 다른 모듈 파일을 하나 바꿔 PR을 열면 `guard`가 막아야 한다. 자기 폴더만 바꾼 PR은 검사가 모두 통과해야 한다.
-   - 나중에 모듈이나 팀원이 늘면: 새 모듈은 누구나 `/module-setup add <모듈>`로 `shared/add-<모듈>` PR을 만든다(뼈대, `test.yml`의 module 목록, README의 모듈 표). 새 팀원은 clone하고 `/module-setup`. 기존 팀원의 금지 목록은 다음 세션을 열 때 main에 맞춰진다.
+   - 나중에 모듈이나 팀원이 늘면: 새 모듈은 누구나 `/module-setup add <모듈>`로 `shared/add-<모듈>` PR을 만든다(뼈대와 README의 모듈 표. `test.yml`은 표를 읽으므로 고치지 않는다). 새 팀원은 clone하고 `/module-setup`. 기존 팀원의 금지 목록은 다음 세션을 열 때 main에 맞춰진다.
 12. **팀장의 모듈** ✋: 팀장도 모듈을 맡는지 묻는다. 맡으면 `python3 .claude/module/setup.py setup <모듈>`을 실행하고, 첫 작업 branch를 만들지 묻는다(`python3 .claude/module/setup.py branch <작업>`). 이후 팀장도 main이 아니라 `<모듈>/<작업>` branch와 PR로 일한다.
 
 ## 하지 않는 것
