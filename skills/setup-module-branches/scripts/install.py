@@ -4,6 +4,7 @@
   python3 install.py lead   <저장소> <설계 파일.json> [--with-pr] [--dry-run]
   python3 install.py tree   <설계 파일.json>      만들 폴더 구조를 출력한다
   python3 install.py ruleset [--with-pr] [--approvals=N]   GitHub ruleset JSON을 출력한다(팀이면 N=1)
+  python3 install.py ruleset-backup                       backup/*의 삭제와 force push를 막는 ruleset JSON
 """
 import json
 import re
@@ -12,7 +13,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1] / "templates"
-NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "docs", "data", "models"}
+NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "backup", "docs", "data", "models"}
 IGNORE = [".env", ".venv/", "data/", "models/", ".claude/settings.local.json", "__pycache__/", ".pytest_cache/"]
 sys.path.insert(0, str(HERE / "member"))
 from skeleton import TABLE_HEAD, module_files, readme_row, set_matrix  # noqa: E402
@@ -51,7 +52,7 @@ def tree(mods, with_pr):
     lines = [".", "├── README.md            프로젝트와 모듈 표", "├── CLAUDE.md            모듈 규칙",
              "├── .gitignore", "├── guard.sh             폴더 경계 검사",
              "├── tests/test_guard.py  guard.sh의 test",
-             "├── .github/workflows/   guard.yml, test.yml" + (", pr.yml" if with_pr else ""),
+             "├── .github/workflows/   guard.yml, test.yml, backup.yml(복구 지점 backup/main)" + (", pr.yml" if with_pr else ""),
              "├── .claude/skills/module-setup/  팀원용 skill(/module-setup). clone하면 함께 온다",
              "├── .claude/module/setup.py       팀원 설정과 모듈 추가 script(skeleton.py와 함께)",
              "├── .claude/hooks/module_session.py  세션 시작 때 내 모듈을 알리거나 정하라고 알린다",
@@ -90,6 +91,7 @@ def lead_files(repo, spec, with_pr):
         "guard.sh": text("guard.sh"),
         ".github/workflows/guard.yml": text("guard.yml"),
         ".github/workflows/test.yml": test_yml,
+        ".github/workflows/backup.yml": text("backup.yml"),
         "tests/test_guard.py": text("test_guard.py"),
     }
     for m in spec:
@@ -181,6 +183,17 @@ def ruleset(with_pr, approvals):
     }, ensure_ascii=False, indent=2)
 
 
+def backup_ruleset():
+    return json.dumps({
+        "name": "복구 지점 보호",
+        "target": "branch",
+        "enforcement": "active",
+        "conditions": {"ref_name": {"include": ["refs/heads/backup/*"], "exclude": []}},
+        "bypass_actors": [],
+        "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}],
+    }, ensure_ascii=False, indent=2)
+
+
 def main():
     argv = sys.argv[1:]
     dry, with_pr = "--dry-run" in argv, "--with-pr" in argv
@@ -188,6 +201,8 @@ def main():
     approvals = next((int(a.split("=", 1)[1]) for a in argv if a.startswith("--approvals=")), 0)
     if args[:1] == ["ruleset"] and len(args) == 1:
         return print(ruleset(with_pr, approvals))
+    if args[:1] == ["ruleset-backup"] and len(args) == 1:
+        return print(backup_ruleset())
     if args[:1] == ["tree"] and len(args) == 2:
         return print(tree(load_spec(args[1]), with_pr))
     if len(args) < 2:

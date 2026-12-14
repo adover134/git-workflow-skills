@@ -23,7 +23,7 @@ from skeleton import add_readme_row, matrix_modules, module_files, readme_row, s
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or ".")
 GIT_DIR = Path(subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
 MINE = GIT_DIR / "module"
-NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "docs", "data", "models"}
+NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "backup", "docs", "data", "models"}
 
 
 def git(*args, check=True):

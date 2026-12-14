@@ -4,7 +4,7 @@
 set -euo pipefail
 export LC_ALL=C
 stop() { echo "guard 막음: $1" >&2; exit 1; }
-COMMON=" tests docs shared restore data models "     # 모듈이 아닌 맨 위 폴더(점으로 시작하는 폴더도 모듈이 아님)
+COMMON=" tests docs shared restore backup data models "     # 모듈이 아닌 맨 위 폴더(점으로 시작하는 폴더도 모듈이 아님)
 
 modules() {  # $1=commit. 그 commit의 맨 위 모듈 폴더
   git ls-tree -d --full-tree --name-only "$1" | while read -r d; do
@@ -49,6 +49,7 @@ git fetch -q origin main </dev/null || stop "main을 확인하지 못했습니�
 main=$(git rev-parse FETCH_HEAD)
 while read -r _ commit ref _; do
   [ "$ref" != refs/heads/main ] || stop "main에 직접 push할 수 없습니다. PR을 만드세요"
+  [[ $ref != refs/heads/backup/* ]] || stop "backup/ branch는 GitHub의 backup workflow만 옮깁니다"
   [[ $ref == refs/heads/* ]] || continue     # tag는 검사하지 않음
   [[ ! $commit =~ ^0+$ ]] || continue        # 내 branch 삭제는 허용
   check "$main" "$commit" "${ref#refs/heads/}"
