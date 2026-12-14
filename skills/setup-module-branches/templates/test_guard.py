@@ -1,6 +1,7 @@
 """guard.sh가 막을 것은 막고 통과시킬 것은 통과시키는지 확인한다.
 
-매 시험마다 임시 git 저장소(A/, B/, C/와 맨 위 파일)를 만들고 branch를 바꿔 본다.
+매 시험마다 임시 git 저장소를 만들고 branch를 바꿔 본다. README에 모듈 표가 없는 저장소(A/, B/, C/가 모듈)와
+표에 하위 모듈(web/ 안의 page1, page2)을 적은 저장소 두 가지다.
 """
 import shutil
 import subprocess
@@ -279,6 +280,106 @@ def test_unrelated_history_is_blocked(repo):
     result = guard(repo, "A/new")
     assert result.returncode == 1
     assert "이어진 기록" in result.stderr
+
+
+# --- 하위 모듈(README의 모듈 표에 적은 폴더) ---
+
+TABLE = "| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
+
+
+def table(rows):
+    """README의 모듈 표. rows: [(이름, 폴더)]."""
+    body = "\n".join(f"| `{n}` | [`{p}/`]({p}/) | | | 없음 | `true` |" for n, p in rows)
+    return f"# 시험\n\n## 모듈\n\n{TABLE}\n|---|---|---|---|---|---|\n{body}\n\n다음 절\n"
+
+
+NESTED = [("web", "web"), ("page1", "web/src/pages/page1"), ("page2", "web/src/pages/page2"), ("B", "B")]
+
+
+@pytest.fixture
+def nested(tmp_path):
+    """web/(진입점) 안에 page1, page2가 하위 모듈로 있는 저장소."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    for rel in ["web/src/App.tsx", "web/src/pages/page1/index.tsx",
+                "web/src/pages/page2/index.tsx", "B/code.py"]:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(f"// {rel}\n")
+    (tmp_path / "README.md").write_text(table(NESTED))
+    commit_all(tmp_path, "뼈대")
+    return tmp_path
+
+
+def change(repo, name, rel, text="// 바꿈\n"):
+    branch(repo, name)
+    (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+    (repo / rel).write_text(text)
+    commit_all(repo, "변경")
+    return guard(repo, name)
+
+
+def test_sub_module_change_passes(nested):
+    result = change(nested, "page1/login", "web/src/pages/page1/index.tsx")
+    assert result.returncode == 0, result.stderr
+
+
+def test_sub_module_changing_sibling_is_blocked(nested):
+    result = change(nested, "page1/login", "web/src/pages/page2/index.tsx")
+    assert result.returncode == 1
+    assert "web/src/pages/page2/index.tsx (page2)" in result.stderr
+
+
+def test_sub_module_changing_parent_is_blocked(nested):
+    result = change(nested, "page1/login", "web/src/App.tsx")
+    assert result.returncode == 1
+    assert "web/src/App.tsx (web)" in result.stderr
+
+
+def test_parent_module_change_passes(nested):
+    result = change(nested, "web/router", "web/src/App.tsx")
+    assert result.returncode == 0, result.stderr
+
+
+def test_parent_module_changing_sub_module_is_blocked(nested):
+    result = change(nested, "web/router", "web/src/pages/page1/index.tsx")
+    assert result.returncode == 1
+    assert "(page1)" in result.stderr
+
+
+def test_top_file_from_module_branch_is_blocked(nested):
+    result = change(nested, "page1/x", "README.md", table(NESTED + [("page3", "web/src/pages/page3")]))
+    assert result.returncode == 1
+    assert "README.md (공통 파일)" in result.stderr
+
+
+def test_shared_branch_may_add_sub_module(nested):
+    branch(nested, "shared/add-page3")
+    (nested / "web/src/pages/page3").mkdir()
+    (nested / "web/src/pages/page3/index.tsx").write_text("// page3\n")
+    (nested / "README.md").write_text(table(NESTED + [("page3", "web/src/pages/page3")]))
+    commit_all(nested, "page3 추가")
+    result = guard(nested, "shared/add-page3")
+    assert result.returncode == 0, result.stderr
+
+
+def test_shared_branch_cannot_claim_existing_folder(nested):
+    branch(nested, "shared/sneak")
+    (nested / "web/src/App.tsx").write_text("// 바꿈\n")
+    (nested / "README.md").write_text(table(NESTED + [("x", "web/src")]))
+    commit_all(nested, "있는 폴더를 새 모듈로 적음")
+    result = guard(nested, "shared/sneak")
+    assert result.returncode == 1
+    assert "web/src/App.tsx (web)" in result.stderr
+
+
+def test_shared_branch_changing_parent_module_is_blocked(nested):
+    result = change(nested, "shared/fix", "web/src/App.tsx")
+    assert result.returncode == 1
+
+
+def test_unknown_module_in_table_is_blocked(nested):
+    result = change(nested, "page9/x", "web/src/pages/page9/index.tsx")
+    assert result.returncode == 1
+    assert "shared/add-page9" in result.stderr
 
 
 # --- pre-push hook 방식 ---

@@ -60,9 +60,9 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
 6. **README.md와 CLAUDE.md** ✋: 4단계가 출력한 "모듈" 절(모듈 표)을 `README.md`에, "모듈 규칙" 절을 `CLAUDE.md`에 더할 diff를 보이고, 승인을 받은 뒤 고친다. 파일이 없으면 새로 만든다.
 7. **test**
    - `python3 -m pytest tests/test_guard.py -q`
-   - 검사가 무언가를 잡는지도 본다: `guard.sh`의 폴더 밖 검사를 끄고 돌리면 실패해야 한다. 끝나면 template에서 되돌리고 `cmp`로 같은지 본다.
+   - 검사가 무언가를 잡는지도 본다: `guard.sh`의 모듈 밖 검사를 끄고 돌리면 실패해야 한다. 끝나면 template에서 되돌리고 `cmp`로 같은지 본다.
      ```bash
-     sed -i 's/\[ -z "\$outside" \] || stop/true || stop/' guard.sh
+     sed -i 's/\[ -z "\$bad" \] || stop "\$folder/true || stop "$folder/' guard.sh
      python3 -m pytest tests/test_guard.py -q   # 실패해야 정상
      cp "${CLAUDE_SKILL_DIR}/templates/guard.sh" guard.sh
      cmp guard.sh "${CLAUDE_SKILL_DIR}/templates/guard.sh"
