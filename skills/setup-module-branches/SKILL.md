@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: "[lead [모듈,...] | member]"
 ---
 
-모듈마다 폴더 하나를 맡고, branch 이름 앞부분이 모듈 이름이다(`A/login`은 A의 폴더만 바꾼다). 모듈의 폴더는 README의 모듈 표에 적는다. 모듈 안에 다른 모듈(하위 모듈)을 둘 수 있다. 예: React 진입점 `web/` 안에 페이지 `web/src/pages/page1/`, `web/src/pages/page2/`를 각자 맡는다. 파일의 담당은 그 파일을 담은 가장 깊은 모듈이라, `web/`의 담당도 페이지 폴더는 바꿀 수 없다. 공통 파일(맨 위 파일, `.github/`, `tests/`, `docs/` 등)은 `shared/작업` branch로 바꾸고, 이 branch는 main에 있는 모듈의 파일을 바꿀 수 없다. 새 모듈은 `shared/add-<모듈>`로 더하고, 표에 없는 모듈의 `<모듈>/작업` branch는 막힌다. 사고 복구(지운 모듈 되살리기, 덮인 main 되돌리기)만 `restore/작업` branch로 모듈 폴더를 바꿀 수 있고, merge는 승인자가 확인한다.
+모듈마다 폴더 하나를 맡고, branch 이름 앞부분이 모듈 이름이다(`A/login`은 A의 폴더만 바꾼다). 모듈의 폴더는 README의 모듈 표에 적는다. 모듈 안에 다른 모듈(하위 모듈)을 둘 수 있다. 예: React 진입점 `web/` 안에 페이지 `web/src/pages/page1/`, `web/src/pages/page2/`를 각자 맡는다. 파일의 담당은 그 파일을 담은 가장 깊은 모듈이라, `web/`의 담당도 페이지 폴더는 바꿀 수 없다. 공통 파일(맨 위 파일, `.github/`, `tests/`, `docs/` 등)은 `shared/작업` branch로 바꾸고, 이 branch는 main에 있는 모듈의 파일을 바꿀 수 없다. 새 모듈은 `shared/add-<모듈>`로 더하고, 표에 없는 모듈의 `<모듈>/작업` branch는 막힌다. 모듈이 사라지면 그 담당의 권한도 사라지므로, 모듈 폴더가 통째로 사라지는 변경은 어느 branch든 막고, 표에서 모듈을 지우거나 폴더를 바꾸는 변경은 `restore/` branch에서만 받는다. 사고 복구(지운 모듈 되살리기, 덮인 main 되돌리기)만 `restore/작업` branch로 모듈 폴더를 바꿀 수 있고, merge는 승인자가 확인한다.
 검사와 test, AI 리뷰는 GitHub의 컴퓨터에서 돈다. merge 여부는 사람이 정하고, 승인한 뒤에는 검사가 끝나면 GitHub이 merge한다.
 
 ## 팀장과 팀원

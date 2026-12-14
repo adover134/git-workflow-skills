@@ -408,6 +408,57 @@ def test_branch_named_shared_without_work_is_blocked(repo):
     assert guard(repo, "shared").returncode == 1
 
 
+def test_sub_module_folder_disappearing_is_blocked(nested):
+    branch(nested, "page1/clean")
+    shutil.rmtree(nested / "web/src/pages/page1")
+    commit_all(nested, "page1 폴더 삭제")
+    result = guard(nested, "page1/clean")
+    assert result.returncode == 1
+    assert "page1 (web/src/pages/page1/)" in result.stderr
+
+
+def test_sub_module_folder_disappearing_is_blocked_even_on_restore(nested):
+    branch(nested, "restore/x")
+    shutil.rmtree(nested / "web/src/pages/page2")
+    commit_all(nested, "page2 폴더 삭제")
+    result = guard(nested, "restore/x")
+    assert result.returncode == 1
+    assert "page2" in result.stderr
+
+
+def test_shared_branch_removing_module_row_is_blocked(nested):
+    result = change(nested, "shared/table", "README.md", table([r for r in NESTED if r[0] != "page2"]))
+    assert result.returncode == 1
+    assert "page2" in result.stderr
+
+
+def test_shared_branch_moving_module_folder_in_table_is_blocked(nested):
+    rows = [(n, "web/pages/page1" if n == "page1" else p) for n, p in NESTED]
+    result = change(nested, "shared/table", "README.md", table(rows))
+    assert result.returncode == 1
+    assert "page1" in result.stderr
+
+
+def test_restore_branch_may_remove_module_row(nested):
+    result = change(nested, "restore/table", "README.md", table([r for r in NESTED if r[0] != "page2"]))
+    assert result.returncode == 0, result.stderr
+
+
+def test_module_added_on_main_after_branching_is_not_counted(nested):
+    branch(nested, "shared/docs")
+    (nested / "docs").mkdir()
+    (nested / "docs/a.md").write_text("a\n")
+    commit_all(nested, "문서")
+
+    def add_page3():
+        (nested / "web/src/pages/page3").mkdir()
+        (nested / "web/src/pages/page3/index.tsx").write_text("// page3\n")
+        (nested / "README.md").write_text(table(NESTED + [("page3", "web/src/pages/page3")]))
+    on_main(nested, "page3 추가", add_page3)
+    result = guard(nested, "shared/docs")
+    assert result.returncode == 0, result.stderr
+
+
 # --- pre-push hook 방식 ---
 
 def test_hook_blocks_push_to_main(repo):

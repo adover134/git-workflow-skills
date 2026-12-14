@@ -39,12 +39,23 @@ check() {  # $1=main  $2=commit  $3=branch 이름
                   <(git ls-tree -d --full-tree --name-only "$2" | sort))
   [ -z "$lost" ] || stop "폴더가 통째로 사라집니다: $lost"
 
+  mods=$(modules "$1")
+  gone=""                              # 모듈의 폴더가 통째로 사라지면 그 담당의 권한도 사라진다(하위 모듈 포함)
+  while IFS=$'\t' read -r n p; do
+    [ -n "$p" ] || continue
+    if git cat-file -e "$base:$p" 2>/dev/null && ! git cat-file -e "$2:$p" 2>/dev/null; then gone+="$n ($p/)"$'\n'; fi
+  done <<< "$mods"
+  [ -z "$gone" ] || stop "모듈 폴더가 통째로 사라집니다:
+$gone"
+
   count=$(git diff --no-renames --diff-filter=D --name-only "$base" "$2" | wc -l)
   [ "$count" -le 20 ] || stop "파일을 $count개 지웁니다(최대 20개)"
 
   [[ $3 == */* ]] || stop "branch 이름을 '모듈/작업', 'shared/작업', 'restore/작업'으로 지으세요: $3"
   [ "$folder" != restore ] || return 0     # 복구 PR(사고 복구). 폴더 소멸과 대량 삭제만 본다. 승인자가 확인한다
-  mods=$(modules "$1")
+  dropped=$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))   # 이 branch가 표에서 지우거나 폴더를 바꾼 모듈
+  [ -z "$dropped" ] || stop "모듈 표에서 모듈이 빠지거나 폴더가 바뀝니다. 담당의 권한이 사라지므로 restore/ PR과 승인으로만 합니다:
+$dropped"
   changed=$(git -c core.quotePath=false diff --no-renames --name-only "$base" "$2")
   bad=""
   if [ "$folder" = shared ]; then          # 공통 파일과 새 모듈만. main에 있는 모듈의 파일은 그 담당 branch로
