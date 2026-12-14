@@ -1,6 +1,6 @@
 {
   "name": "git-workflow",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "버전 확정, commit 규칙, 모듈별 branch 설정 skill",
   "author": {
     "name": "adover134"

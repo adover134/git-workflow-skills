@@ -3,7 +3,7 @@
 사용(저장소 맨 위에서):
   python3 .claude/module/setup.py modules            main의 모듈 목록
   python3 .claude/module/setup.py setup <내 모듈>    push 전 검사, 다른 모듈 수정 금지, 내 모듈 기록
-  python3 .claude/module/setup.py sparse             내 모듈만 펼친다(맨 위 파일은 늘 보인다)
+  python3 .claude/module/setup.py sparse             내 모듈, 내가 부르는 모듈, 공통 폴더만 펼친다(맨 위 파일은 늘 보인다)
   python3 .claude/module/setup.py branch <작업>      최신 main에서 <내 모듈>/<작업> branch를 만든다
   python3 .claude/module/setup.py status             내 모듈과 설정 상태
   python3 .claude/module/setup.py refresh            main에 맞춰 금지 규칙과 hook을 고친다(세션 시작 hook이 부른다)
@@ -18,7 +18,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skeleton import add_readme_row, matrix_modules, module_files, readme_row, set_matrix  # noqa: E402
+from skeleton import (add_readme_row, matrix_modules, module_files, needed_modules,  # noqa: E402
+                      readme_depends, readme_row, set_matrix)
 
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or ".")
 GIT_DIR = Path(subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
@@ -93,7 +94,7 @@ def write_settings(mod, all_mods):
     perms = data.setdefault("permissions", {})
     for key in ("deny", "ask"):
         old = [r for r in perms.get(key, []) if not (key == "deny" and re.fullmatch(r"Edit\(/[^/]+/\*\*\)", r))]
-        perms[key] = old + [r for r in want[key] if r not in old]
+        perms[key] = want[key] + [r for r in old if r not in want[key]]   # 이 script의 규칙이 앞, 사용자가 더한 규칙은 뒤
     after = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     if after == before:
         return False
@@ -120,6 +121,12 @@ def refresh():
     if write_settings(mod, all_mods):
         others = ", ".join(m for m in all_mods if m != mod) or "없음"
         print(f"다른 모듈 수정 금지 목록을 main에 맞췄습니다({others}). 새 세션부터 적용됩니다")
+    if sparse_on():   # 펼칠 폴더가 늘었으면 더한다. 직접 펼친 폴더는 숨기지 않는다
+        shown = set(git("sparse-checkout", "list").split())
+        missing = [d for d in sparse_targets(mod) if d not in shown]
+        if missing:
+            git("sparse-checkout", "add", *missing)
+            print(f"펼친 폴더를 더했습니다: {', '.join(d + '/' for d in missing)}")
 
 
 def add(name, role, owner="", depends=""):
@@ -136,7 +143,7 @@ def add(name, role, owner="", depends=""):
     if unknown:
         sys.exit(f"main에 없는 모듈을 부릅니다: {unknown}")
     git("switch", "-c", f"shared/add-{name}", "--no-track", "origin/main")
-    if git("config", "core.sparseCheckout", check=False).strip() == "true":
+    if sparse_on():
         git("sparse-checkout", "add", name, ".github")
     for rel, body in module_files(name, role, owner, deps).items():
         path = ROOT / rel
@@ -177,10 +184,28 @@ def need_mine():
     return mod
 
 
+COMMON_DIRS = [".github", "tests", "docs", ".claude"]   # 펼칠 공통 폴더(main에 있는 것만)
+
+
+def sparse_targets(mod):
+    """펼칠 폴더: 내 모듈, 내가 직접·간접으로 부르는 모듈(README의 모듈 표), 공통 폴더."""
+    readme = git("show", "origin/main:README.md", check=False)
+    top = set(git("ls-tree", "-d", "--name-only", "origin/main").split())
+    mods = [m for m in needed_modules(mod, readme_depends(readme)) if m in top]
+    return mods + [d for d in COMMON_DIRS if d in top]
+
+
+def sparse_on():
+    return git("config", "core.sparseCheckout", check=False).strip() == "true"
+
+
 def sparse():
     mod = need_mine()
-    git("sparse-checkout", "set", mod, ".claude")
-    print(f"펼친 폴더: {mod}/, .claude/ (맨 위 파일은 늘 보인다). 다른 모듈은 숨겨졌고 지워지지 않았다")
+    git("fetch", "-q", "origin", "main")
+    targets = sparse_targets(mod)
+    git("sparse-checkout", "set", *targets)
+    print(f"펼친 폴더: {', '.join(t + '/' for t in targets)} (맨 위 파일은 늘 보인다). "
+          "다른 모듈은 숨겨졌고 지워지지 않았다. 내가 부르는 모듈은 보이기만 하고 고칠 수 없다")
 
 
 def branch(work):

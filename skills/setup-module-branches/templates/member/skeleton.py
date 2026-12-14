@@ -64,3 +64,30 @@ def add_readme_row(readme, row):
         i += 1
     lines.insert(i, row)
     return "\n".join(lines) + "\n"
+
+
+def readme_depends(readme):
+    """README의 모듈 표에서 {모듈: [부르는 모듈]}을 읽는다."""
+    lines = readme.splitlines()
+    if TABLE_HEAD not in lines:
+        return {}
+    out = {}
+    for line in lines[lines.index(TABLE_HEAD) + 2:]:
+        if not line.startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        m = re.search(r"`([^`/]+)/`", cells[0]) if cells else None
+        if m and len(cells) >= 4:
+            out[m.group(1)] = [d.strip() for d in cells[3].split(",") if d.strip() and d.strip() != "없음"]
+    return out
+
+
+def needed_modules(mod, depends):
+    """내 모듈과, 내가 직접·간접으로 부르는 모듈."""
+    seen, todo = [], [mod]
+    while todo:
+        m = todo.pop()
+        if m not in seen:
+            seen.append(m)
+            todo += depends.get(m, [])
+    return seen
