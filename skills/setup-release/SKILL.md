@@ -23,6 +23,7 @@ argument-hint: "[작업 branch] [release prefix]"
    - 아래 파일이 이미 있는지 본다: `.claude/hooks/git_guard.py`, `tests/test_git_guard.py`, `.claude/skills/release-version/SKILL.md`, `.claude/settings.json`, `CLAUDE.md`.
 2. **준비 단계 정하기** ✋
    release-version의 2단계는 이전 버전 tag부터 지금 commit까지의 변경을 정리하는 준비다. 이 저장소에서 그 준비로 무엇을 고치는지 묻는다(예: "CHANGELOG에 이번 버전을 쓰고 `pyproject.toml`의 version을 고친다").
+   함께 묻는다: 내장 명령 `/ship`과 `/steward`를 이 저장소에서 끌지(권장). `/ship`이 스스로 하는 commit과 push에는 push를 묻는 hook이 돌지 않고, watch 중의 commit과 push에는 저장소의 git hook도 돌지 않는다. 끄면 팀원 모두 이 저장소에서 두 명령을 쓸 수 없다. 끄지 않겠다고 하면 3, 4단계의 명령에 `--keep-ship`을 붙인다.
 3. **쓸 파일 보이기** ✋
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" . "<작업 branch>" "<release prefix>" "<준비 단계>" --dry-run
@@ -39,11 +40,13 @@ argument-hint: "[작업 branch] [release prefix]"
    `${CLAUDE_SKILL_DIR}/templates/claude_section.md`의 `{{WORK_BRANCH}}`, `{{RELEASE_PREFIX}}`를 채워 `CLAUDE.md`에 더할 diff를 보인다.
    - CLAUDE.md에 이미 버전 확정 절차가 길게 있으면, 그 절차를 release-version skill로 옮기고 CLAUDE.md는 이 절로 줄이는 diff를 보인다.
    - 대문자나 "IMPORTANT"로 강조하지 않는다.
+   - 2단계에서 `/ship`을 끄지 않기로 했으면, `/ship`을 껐다는 줄을 "`/ship`과 `/steward`는 위의 확인 없이 commit하고 push할 수 있다."로 바꾼다.
    승인을 받은 뒤 고친다.
 8. **보고**: 바뀐 파일 목록과 test 결과를 보인다. commit은 이 저장소의 commit 규칙에 따라 사용자에게 묻고 한다. 5단계의 test가 만든 `__pycache__/`, `.pytest_cache/`는 commit하지 않는다. `.gitignore`에 없으면 더할지 묻는다.
 9. **사용자에게 남길 일** (Claude가 하지 않는다)
    - tag `v0.0.0`을 만들었으면 원격에 올린다(`git push origin v0.0.0`).
    - 새 세션을 열고 `git push --dry-run`을 시켜 확인 창이 뜨는지 본다. hook은 지금 세션에는 바로 적용되지 않을 수 있다.
+   - `/ship`을 껐으면 새 대화형 세션의 입력창에 `/ship`을 쳐서 목록에 없는지 본다. 폴더를 신뢰한 뒤에 적용되고, Claude Code 2.1.331 이상이 필요하다.
    - 원격에 branch protection을 켠다: 작업 branch의 force push와 삭제를 막는다. GitHub이면 Settings → Rules → Rulesets. release branch는 `/release-version`만 만들고 tag에서 다시 만들 수 있으므로 따로 보호하지 않는다.
    - 전역 hook이 따로 있으면 함께 돌 때도 확인 창이 뜨는지 위의 시험으로 본다.
 
