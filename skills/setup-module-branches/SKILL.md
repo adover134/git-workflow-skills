@@ -14,8 +14,8 @@ argument-hint: "[lead [모듈,...] | member]"
 |---|---|---|
 | 쓰는 것 | 이 skill(plugin 설치 필요) | 저장소 안의 `/module-setup`(clone하면 함께 옴, 설치 필요 없음) |
 | 언제 | 저장소마다 한 번 | 자기 clone마다 한 번 |
-| 하는 일 | 모듈을 정하고 프로젝트 구조를 만들어 원격에 올린다. 검사, workflow, 팀원용 skill을 넣고 GitHub의 main 보호를 켠다 | 맡은 모듈을 고르면 push 전 검사, 다른 모듈 수정 금지, 내 모듈 branch가 생긴다. 새 모듈을 더하는 PR도 만든다 |
-| 결과가 있는 곳 | 저장소(모두가 함께 씀) | 그 사람의 clone에만(commit하지 않음) |
+| 하는 일 | 모듈을 정하고 프로젝트 구조를 만들어 원격에 올린다. 검사, workflow, 팀원용 skill을 넣고 GitHub의 main 보호를 켠다 | 맡을 모듈을 골라 담당을 적는 PR을 만든다. merge되면 push 전 검사, 다른 모듈 수정 금지, 내 모듈 branch를 설정한다. 새 모듈을 더하는 PR도 만든다 |
+| 결과가 있는 곳 | 저장소(모두가 함께 씀) | 담당은 main의 모듈 표, 나머지 설정은 그 사람의 clone에만(commit하지 않음) |
 
 - **팀원은 clone한 폴더에서 Claude Code를 열기만 하면 된다.** 세션 시작 hook이 "맡은 모듈이 아직 없다"고 알리고, Claude가 모듈을 물어 `/module-setup`을 실행한다. 폴더 신뢰 창에서 신뢰해야 hook이 돈다.
 - **팀장도 모듈을 맡을 수 있다.** 팀장 12단계에서 팀원과 같은 설정을 자기 clone에 한다.
@@ -37,7 +37,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
 1. **모듈 정하기** ✋: 가장 먼저 묻는다. 인자(`$1`)에 모듈 목록이 있으면 그것을 보이고 확인한다.
    - 모듈 이름. 영문, 숫자, `_ . -`만 쓴다. `shared`, `tests`, `docs`, `data`, `models`, 점으로 시작하는 이름은 쓸 수 없다. 저장소 전체에서 겹치면 안 된다.
    - 폴더. 기본은 맨 위의 `<모듈 이름>/`. 하위 모듈이면 상위 모듈 안의 경로(예: `web/src/pages/page1`).
-   - 모듈마다 하는 일 한 줄, 담당자(모르면 비워 둔다. 조장, PM, 팀원 누구든 된다), 부르는 모듈(의존 방향. 예: `web`이 `core`를 부른다. 서로 부르지 않게 한다).
+   - 모듈마다 하는 일 한 줄, 담당자(팀장 본인이 맡는 모듈만 `@아이디`로 적고 나머지는 비워 둔다. 팀원이 clone한 뒤 담당을 적는 PR로 정한다), 부르는 모듈(의존 방향. 예: `web`이 `core`를 부른다. 서로 부르지 않게 한다).
    - test 명령. 그 모듈의 폴더에서 실행한다. 기본은 `pip install -r requirements.txt pytest && python -m pytest`. 다른 언어면 직접 정한다(예: React 페이지 `cd ../../.. && npm ci && npx vitest run src/pages/page1`). `|`와 `` ` ``는 쓸 수 없고 여러 명령은 `&&`로 잇는다. 기본 test가 아니면 뼈대는 그 폴더의 `README.md`만 만든다.
    - 하위 모듈을 두는 React 같은 진입점이면, router가 페이지 폴더를 자동으로 읽게(예: `import.meta.glob('./pages/*/index.tsx')`) 권한다. 페이지를 router 파일에 직접 import하면 페이지를 더할 때마다 진입점 담당의 PR이 필요하고, 페이지를 숨긴 clone에서 build가 깨진다.
 2. **확인**
@@ -55,9 +55,9 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    1단계의 답을 설계 JSON으로 만들어 stdin으로 넘긴다. 파일로 저장하지 않는다.
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" lead . - [--with-pr] --dry-run <<'EOF'
-   {"modules": [{"name": "core", "role": "계산", "owner": "b", "depends": []},
-                {"name": "web", "role": "화면", "owner": "a", "depends": ["core"], "test": "npm ci && npm test"},
-                {"name": "page1", "path": "web/src/pages/page1", "role": "페이지 1", "owner": "b",
+   {"modules": [{"name": "core", "role": "계산", "owner": "", "depends": []},
+                {"name": "web", "role": "화면", "owner": "@<팀장>", "depends": ["core"], "test": "npm ci && npm test"},
+                {"name": "page1", "path": "web/src/pages/page1", "role": "페이지 1", "owner": "",
                  "test": "cd ../../.. && npm ci && npx vitest run src/pages/page1"}]}
    EOF
    ```
@@ -88,11 +88,11 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - 같은 이름의 ruleset이 이미 있으면(`gh api repos/<owner>/<repo>/rulesets`) 새로 만들지 않고 차이를 보이고 묻는다.
 11. **보고와 남길 일**
    - 원격의 구조, test 결과, 만든 ruleset을 보인다.
-   - 팀원에게 전할 것: 저장소를 clone하고 그 폴더에서 Claude Code를 연다. Claude가 맡은 모듈을 묻는다(plugin 설치는 필요 없다).
+   - 팀원에게 전할 것: 저장소를 clone하고 그 폴더에서 Claude Code를 연다. Claude가 맡을 모듈을 묻고 담당을 적는 PR을 만든다(plugin 설치는 필요 없다). 팀장이나 승인 담당자가 merge하면 담당이 확정된다.
    - 모듈마다 `README.md`의 "연결 방법"을 담당자가 채운다.
    - 확인 방법: `<모듈>/시험` branch에서 다른 모듈 파일을 하나 바꿔 PR을 열면 `guard`가 막아야 한다. 자기 폴더만 바꾼 PR은 검사가 모두 통과해야 한다.
    - 나중에 모듈이나 팀원이 늘면: 새 모듈은 누구나 `/module-setup add <모듈>`로 `shared/add-<모듈>` PR을 만든다(뼈대와 README의 모듈 표. `test.yml`은 표를 읽으므로 고치지 않는다). 새 팀원은 clone하고 `/module-setup`. 기존 팀원의 금지 목록은 다음 세션을 열 때 main에 맞춰진다.
-12. **팀장의 모듈** ✋: 팀장도 모듈을 맡는지 묻는다. 맡으면 `python3 .claude/module/setup.py setup <모듈>`을 실행하고, 첫 작업 branch를 만들지 묻는다(`python3 .claude/module/setup.py branch <작업>`). 이후 팀장도 main이 아니라 `<모듈>/<작업>` branch와 PR로 일한다.
+12. **팀장의 모듈** ✋: 팀장도 모듈을 맡는지 묻는다. 맡으면 모듈 표에 담당으로 적혀 있는지 본다. 비어 있으면 팀원과 같이 `claim`으로 PR부터 만든다. 적혀 있으면 `python3 .claude/module/setup.py setup <모듈>`을 실행하고, 첫 작업 branch를 만들지 묻는다(`python3 .claude/module/setup.py branch <작업>`). 이후 팀장도 main이 아니라 `<모듈>/<작업>` branch와 PR로 일한다.
 
 ## 하지 않는 것
 - 사고 복구(지운 폴더 되살리기, force push로 덮인 main 되돌리기). 한 사람이 전체 clone에서 사람의 판단으로 한다.

@@ -21,7 +21,7 @@ MODULE_README = """# {name}
 | 항목 | 값 |
 |---|---|
 | 폴더 | `{path}/` |
-| 담당 | {owner} |
+| 담당 | 저장소 맨 위 `README.md`의 모듈 표에 적는다 |
 | 이 모듈이 부르는 모듈 | {depends} |
 | test | `{test}` (이 폴더에서 실행) |
 | branch | `{name}/<작업>`. 이 폴더 밖과, 이 폴더 안의 하위 모듈 폴더는 바꾸지 않는다 |
@@ -70,7 +70,7 @@ def module_files(m):
     test가 기본(pytest)이면 Python 뼈대를, 아니면 README만 만든다(언어에 맞는 뼈대는 담당자가 만든다)."""
     p = m["path"]
     files = {f"{p}/README.md": MODULE_README.format(
-        name=m["name"], path=p, role=m["role"], owner=m["owner"] or "정하지 않음", test=m["test"],
+        name=m["name"], path=p, role=m["role"], test=m["test"],
         depends=", ".join(f"`{d}`" for d in m["depends"]) or "없음")}
     if m["test"] == PY_TEST:
         files.update({f"{p}/requirements.txt": None, f"{p}/src/.gitkeep": None,
@@ -123,6 +123,19 @@ def add_readme_row(readme, row):
     while i < len(lines) and lines[i].startswith("|"):
         i += 1
     lines.insert(i, row)
+    return "\n".join(lines) + "\n"
+
+
+def set_owner(readme, name, who):
+    """README의 모듈 표에서 그 모듈의 담당 칸만 바꾼다."""
+    lines = readme.splitlines()
+    for i in range(lines.index(TABLE_HEAD) + 2, len(lines)):
+        if not lines[i].startswith("|"):
+            break
+        cells = lines[i].split("|")
+        if cells[1].strip().strip("`") == name:
+            cells[4] = f" {who} "
+            lines[i] = "|".join(cells)
     return "\n".join(lines) + "\n"
 
 

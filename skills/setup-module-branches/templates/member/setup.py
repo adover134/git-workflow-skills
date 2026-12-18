@@ -1,9 +1,15 @@
-"""팀원 설정. 내 모듈을 정하고, 그 모듈 밖을 바꾸지 못하게 한다. 모든 결과는 내 clone에만 남는다(commit하지 않음).
+"""팀원 설정. 내 모듈을 정하고, 그 모듈 밖을 바꾸지 못하게 한다.
+
+담당은 README의 모듈 표에 적는 PR(claim)이 main에 merge되어야 확정된다. 그 뒤의 설정(setup)은 내 clone에만 남는다.
 
 모듈 목록은 README의 모듈 표에 있다(모듈 이름, 폴더, 부르는 모듈, test). 하위 모듈의 폴더는 상위 모듈에 속하지 않는다.
 
 사용(저장소 맨 위에서):
-  python3 .claude/module/setup.py modules                 main의 모듈 목록
+  python3 .claude/module/setup.py modules                 main의 모듈 목록과 담당
+  python3 .claude/module/setup.py claim <모듈>=@아이디 [<모듈>=@아이디...] [--replace]
+        shared/claim-<모듈> branch에서 모듈 표의 담당 칸을 채운다(commit하지 않음). 이미 다른 담당이 있으면 멈추고, --replace면 바꾼다.
+        두 사람이 맞바꿀 때는 한 번에 적는다: claim core=@c web=@b --replace
+        다른 PR이 먼저 merge되어 충돌하면 같은 명령을 다시 한다. 그 branch를 최신 main에 맞춘다
   python3 .claude/module/setup.py setup <모듈> [<모듈>...]  push 전 검사, 다른 모듈 수정 금지, 내 모듈 기록(여러 개 맡을 수 있다)
   python3 .claude/module/setup.py sparse                  내 모듈, 내가 부르는 모듈, 그 상위 모듈, 공통 폴더만 펼친다
   python3 .claude/module/setup.py branch [<모듈>] <작업>   최신 main에서 <모듈>/<작업> branch를 만든다(맡은 모듈이 하나면 <모듈> 생략)
@@ -23,11 +29,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from skeleton import (NAME, add_readme_row, inside, module, module_files,  # noqa: E402
-                      modules_of, needed_modules, owner, problems, readme_row)
+                      modules_of, needed_modules, owner, problems, read_table, readme_row, set_owner)
 
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or ".")
 GIT_DIR = Path(subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
-MINE = GIT_DIR / "module"            # 줄마다 "이름<TAB>폴더"
+MINE = GIT_DIR / "module"            # 줄마다 "이름<TAB>폴더<TAB>담당"
 MANAGED = GIT_DIR / "module-deny"    # 이 script가 settings.local.json에 넣은 금지 규칙
 COMMON_DIRS = [".github", "tests", "docs", ".claude"]   # 펼칠 공통 폴더(main에 있는 것만)
 EXTRA_DENY = ["Bash(git push * --force*)", "Bash(git push -f*)", "Bash(git push *--no-verify*)"]
@@ -66,7 +72,7 @@ def mine():
 
 def write_mine(names, mods):
     by = {m["name"]: m for m in mods}
-    MINE.write_text("".join(f"{n}\t{by[n]['path']}\n" for n in names if n in by))
+    MINE.write_text("".join(f"{n}\t{by[n]['path']}\t{by[n]['owner']}\n" for n in names if n in by))
 
 
 def deny_rules(names, mods, files):
@@ -194,6 +200,11 @@ def refresh():
     if gone:
         print(f"맡은 모듈 {', '.join(gone)}이 main의 모듈 표에 없습니다. 모듈을 다시 정합니다(/module-setup)")
         return
+    was = {c[0]: c[2] for c in (x.split("\t") for x in MINE.read_text().splitlines()) if len(c) > 2}
+    moved = [f"{m['name']}: {was[m['name']]} -> {m['owner'] or '없음'}" for m in mods if was.get(m["name"], m["owner"]) != m["owner"]]
+    if moved:
+        print(f"맡은 모듈의 담당이 main에서 바뀌었습니다({', '.join(moved)}). 이 clone의 모듈을 다시 정합니다(/module-setup)")
+        return
     write_mine(names, mods)
     _, changed = install_hook(overwrite=True)
     if changed:
@@ -243,16 +254,61 @@ def add(argv):
     print("고친 것: README.md의 모듈 표" if text else f"README.md에 모듈 표가 없어 이 줄을 넣지 못했습니다: {readme_row(new)}")
 
 
-def setup(names):
-    mods = modules()
+def known(names, mods):
     unknown = [n for n in names if n not in {m["name"] for m in mods}]
     if unknown:
         sys.exit(f"main에 없는 모듈: {', '.join(unknown)}. 모듈: {', '.join(m['name'] for m in mods)}")
+    return [m for m in mods if m["name"] in names]
+
+
+def claim(argv):
+    """모듈 표의 담당 칸을 채우는 branch를 만든다. 이 PR이 merge되면 담당이 확정된다."""
+    p = argparse.ArgumentParser(prog="setup.py claim")
+    p.add_argument("pairs", nargs="+", metavar="모듈=@아이디"), p.add_argument("--replace", action="store_true")
+    a = p.parse_args(argv)
+    if bad := [x for x in a.pairs if not re.fullmatch(rf"{NAME}=@[A-Za-z0-9][A-Za-z0-9-]*", x)]:
+        sys.exit(f"<모듈>=@<GitHub 아이디>로 적습니다: {', '.join(bad)}")
+    who = dict(x.split("=") for x in a.pairs)
+    if git("status", "--porcelain").strip():
+        sys.exit("commit하지 않은 변경이 있습니다. 먼저 정리합니다")
+    mods = modules()
+    readme = git("show", "origin/main:README.md", check=False)
+    if read_table(readme) is None:
+        sys.exit("README에 모듈 표가 없어 담당을 적을 곳이 없습니다. 표를 먼저 만듭니다")
+    todo = [m for m in known(list(who), mods) if m["owner"] != who[m["name"]]]
+    if not todo:
+        return print(f"main의 모듈 표에 이미 그렇게 적혀 있습니다: {', '.join(a.pairs)}. 담당은 setup <모듈>을 합니다")
+    taken = [f"{m['name']}: {m['owner']}" for m in todo if m["owner"]]
+    if taken and not a.replace:
+        sys.exit("이미 담당이 있습니다: " + ", ".join(taken) + ". 본인이면 그대로 setup을 하고, 담당을 바꾸기로 했으면 --replace를 붙입니다")
+    name = f"shared/claim-{'-'.join(who)}"
+    if git("branch", "--list", name).strip():   # 다시 부른 것: 최신 main을 합치고 표는 main의 것에서 다시 쓴다
+        git("switch", name)
+        git("merge", "--no-commit", "--no-ff", "origin/main", check=False)
+    else:
+        git("switch", "-c", name, "--no-track", "origin/main")
+    for m in todo:
+        readme = set_owner(readme, m["name"], who[m["name"]])
+    (ROOT / "README.md").write_text(readme)
+    git("add", "README.md")
+    left = git("diff", "--name-only", "--diff-filter=U").split()
+    if left:
+        sys.exit(f"README.md 밖에서 충돌했습니다: {', '.join(left)}. 직접 풉니다")
+    print(f"branch {name} (최신 main에 맞춤). commit하지 않았다")
+    print("고친 것: README.md의 모듈 표. " + ", ".join(f"{m['name']}의 담당 {m['owner'] or '없음'} -> {who[m['name']]}" for m in todo))
+
+
+def setup(names):
+    mods = modules()
+    picked = known(names, mods)
+    empty = [m["name"] for m in picked if not m["owner"]]
+    if empty and read_table(git("show", "origin/main:README.md", check=False)) is not None:
+        sys.exit(f"main의 모듈 표에 담당이 없습니다: {', '.join(empty)}. claim {' '.join(n + '=@아이디' for n in empty)}로 PR을 만들고, merge된 뒤에 합니다")
     hook, _ = install_hook()
     write_settings(names, mods)
     write_mine(names, mods)
     by = {m["name"]: m for m in mods}
-    print("내 모듈: " + ", ".join(f"{n} ({by[n]['path']}/)" for n in names))
+    print("내 모듈: " + ", ".join(f"{n} ({by[n]['path']}/, 담당 {by[n]['owner'] or '없음'})" for n in names))
     print(f"push 전 검사: {hook.relative_to(ROOT) if hook.is_relative_to(ROOT) else hook}")
     print("다른 모듈 수정 금지: .claude/settings.local.json (새 세션부터)")
     for n in names:
@@ -303,8 +359,10 @@ def main():
     args = sys.argv[1:]
     if args == ["modules"]:
         for m in modules():
-            print(f"{m['name']}\t{m['path']}/\t{m['role']}")
+            print(f"{m['name']}\t{m['path']}/\t{m['role']}\t담당: {m['owner'] or '없음'}")
         return
+    if len(args) >= 2 and args[0] == "claim":
+        return claim(args[1:])
     if len(args) >= 2 and args[0] == "setup":
         return setup(args[1:])
     if args == ["sparse"]:
