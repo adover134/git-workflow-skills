@@ -227,7 +227,7 @@ def add(argv):
     p.add_argument("--path", default=""), p.add_argument("--test", default="")
     a = p.parse_args(argv)
     new = module(a.name, a.path, a.role, a.owner, [d for d in a.depends.split(",") if d], a.test)
-    if git("status", "--porcelain").strip():
+    if git("status", "--porcelain", "-uno").strip():   # 추적하지 않는 파일(도구의 상태 폴더 등)은 막지 않는다
         sys.exit("commit하지 않은 변경이 있습니다. 먼저 정리합니다")
     mods = modules()
     readme = git("show", "origin/main:README.md", check=False)
@@ -269,7 +269,7 @@ def claim(argv):
     if bad := [x for x in a.pairs if not re.fullmatch(rf"{NAME}=@[A-Za-z0-9][A-Za-z0-9-]*", x)]:
         sys.exit(f"<모듈>=@<GitHub 아이디>로 적습니다: {', '.join(bad)}")
     who = dict(x.split("=") for x in a.pairs)
-    if git("status", "--porcelain").strip():
+    if git("status", "--porcelain", "-uno").strip():   # 추적하지 않는 파일(도구의 상태 폴더 등)은 막지 않는다
         sys.exit("commit하지 않은 변경이 있습니다. 먼저 정리합니다")
     mods = modules()
     readme = git("show", "origin/main:README.md", check=False)
