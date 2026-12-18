@@ -12,7 +12,7 @@ argument-hint: "[종류,종류,...]"
 | 규칙 | `CLAUDE.md`의 "commit과 push" 절 | 언제, 무엇을, 어떤 이름으로 commit하는지 |
 | 이름 검사 | `.githooks/commit-msg` | `[종류] 내용`이 아니면 commit을 거절 |
 | 올라온 commit의 이름 검사 | `.github/workflows/commit-names.yml` | 같은 hook을 GitHub에서 commit마다 다시 돌린다. `--no-verify`로 건너뛴 commit, hook을 켜지 않은 clone의 commit도 잡는다 |
-| 누락 알림 | `.claude/hooks/commit_reminder.py` | 응답을 끝낼 때 commit하지 않은 파일을 한 번 알림 |
+| 누락 알림 | `.claude/hooks/commit_reminder.py` | 응답을 끝낼 때 commit하지 않은 파일을 한 번 알림. Claude가 고친 파일과 아닌 파일을 나눠 적음 |
 | push 확인 | `.claude/hooks/git_guard.py` | `/git-workflow:setup-release`가 넣는 hook |
 
 인자: commit 종류 목록 `$ARGUMENTS`(쉼표로 구분). 비어 있으면 2단계에서 정한다.

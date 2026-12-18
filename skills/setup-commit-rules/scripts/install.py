@@ -38,10 +38,11 @@ def merged_settings(path):
     data = json.loads(path.read_text()) if path.exists() else {}
     hooks = data.setdefault("hooks", {})
     added = False
-    for event in ("UserPromptSubmit", "Stop"):
+    for event in ("UserPromptSubmit", "PostToolUse", "Stop"):
         entries = hooks.setdefault(event, [])
         if not any(h.get("command") == CMD for e in entries for h in e.get("hooks", [])):
-            entries.append({"hooks": [{"type": "command", "command": CMD, "timeout": 15}]})
+            matcher = {"matcher": "Edit|Write|NotebookEdit"} if event == "PostToolUse" else {}
+            entries.append({**matcher, "hooks": [{"type": "command", "command": CMD, "timeout": 15}]})
             added = True
     return json.dumps(data, ensure_ascii=False, indent=2) + "\n" if added else None
 
@@ -84,7 +85,7 @@ def main():
     for p in files:
         print(("쓸 파일: " if dry else "씀: ") + str(p.relative_to(repo)))
     print(f"GitHub Actions 검사: PR 전체와 {work}의 push" if work else "GitHub Actions 검사: 넣지 않음")
-    print("settings.json: " + ("UserPromptSubmit, Stop hook " + ("추가 예정" if dry else "추가함") if new_settings else "hook이 이미 있음"))
+    print("settings.json: " + ("UserPromptSubmit, PostToolUse, Stop hook " + ("추가 예정" if dry else "추가함") if new_settings else "hook이 이미 있음"))
     if dry:
         return
     for p, text in files.items():
