@@ -9,7 +9,7 @@
 - 요청을 받으면 세부 작업 목록을 먼저 보인다. code와 그 test, 그 기능의 설명 문서는 한 commit에 넣는다. code를 고치고 그 결과를 새로 냈으면 commit이 둘이다.
 - 그 세부 작업에서 바꾼 파일만 이름을 지정해 넣는다(`git add -A`, `git commit -a`를 쓰지 않는다). 작업 전부터 바뀌어 있던 파일은 넣지 않고 알린다.
 - 덜 끝났거나, test가 실패하거나, 승인을 기다리는 변경은 commit하지 않고 이유를 알린다.
-- commit 이름은 `[종류] 내용`이다. `.githooks/commit-msg`가 검사한다(clone마다 `git config core.hooksPath .githooks` 한 번). `--no-verify`로 건너뛰지 않는다.
+- commit 이름은 `[종류] 내용`이다. `.githooks/commit-msg`가 검사한다(clone마다 `git config core.hooksPath .githooks` 한 번). push하면 GitHub의 `commit-names` 검사가 같은 hook으로 한 번 더 본다. `--no-verify`로 건너뛰지 않는다.
 
 {{KINDS_TABLE}}
 

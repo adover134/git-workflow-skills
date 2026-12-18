@@ -11,6 +11,7 @@ argument-hint: "[종류,종류,...]"
 |---|---|---|
 | 규칙 | `CLAUDE.md`의 "commit과 push" 절 | 언제, 무엇을, 어떤 이름으로 commit하는지 |
 | 이름 검사 | `.githooks/commit-msg` | `[종류] 내용`이 아니면 commit을 거절 |
+| 올라온 commit의 이름 검사 | `.github/workflows/commit-names.yml` | 같은 hook을 GitHub에서 commit마다 다시 돌린다. `--no-verify`로 건너뛴 commit, hook을 켜지 않은 clone의 commit도 잡는다 |
 | 누락 알림 | `.claude/hooks/commit_reminder.py` | 응답을 끝낼 때 commit하지 않은 파일을 한 번 알림 |
 | push 확인 | `.claude/hooks/git_guard.py` | `/git-workflow:setup-release`가 넣는 hook |
 
@@ -30,20 +31,22 @@ argument-hint: "[종류,종류,...]"
    - 8개 정도까지만 둔다. 종류마다 "쓰는 때"를 한 줄로 정한다.
 3. **쓸 파일 보이기** ✋
    ```bash
-   python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" . "<종류,종류,...>" --dry-run
+   python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" . "<종류,종류,...>" --work="<작업 branch>" --dry-run
    ```
+   작업 branch는 직접 push하는 branch다(CLAUDE.md의 "버전과 branch" 절). 원격이 GitHub가 아니면 `--no-ci`를 붙인다.
    이미 있는 파일이 있다고 나오면 멈춘다. 기존 파일과 `${CLAUDE_SKILL_DIR}/templates/`의 파일을 비교해 보이고, 어떻게 합칠지 사용자에게 묻는다. 덮어쓰지 않는다.
 4. **파일 쓰기**: 같은 명령을 `--dry-run` 없이 실행한다.
 5. **이름 검사 켜기** ✋: `git config core.hooksPath .githooks`. 이 설정은 clone마다 한 번 해야 한다고 알린다.
 6. **test**: `python3 -m pytest tests/test_commit_msg.py tests/test_commit_reminder.py -q`. pytest가 없으면 설치를 묻는다. 실패하면 멈추고 보고한다.
 7. **CLAUDE.md** ✋
-   `${CLAUDE_SKILL_DIR}/templates/claude_section.md`의 `{{KINDS_TABLE}}`을 2단계에서 정한 종류 표로 채워 `CLAUDE.md`에 더할 diff를 보인다. 승인을 받은 뒤 고치고, 표와 `commit-msg`가 같은지 확인한다.
+   `${CLAUDE_SKILL_DIR}/templates/claude_section.md`의 `{{KINDS_TABLE}}`을 2단계에서 정한 종류 표로 채워 `CLAUDE.md`에 더할 diff를 보인다. `--no-ci`로 넣었으면 `commit-names` 문장을 뺀다. 승인을 받은 뒤 고치고, 표와 `commit-msg`가 같은지 확인한다.
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" --check .
    ```
 8. **.gitignore** ✋: `git status --short`에 도구가 만드는 상태 폴더나 캐시(예: `.omc/`, `__pycache__/`, `.pytest_cache/`)가 보이면 `.gitignore`에 더할지 묻는다. 6단계의 test가 만든 캐시도 포함한다. 넣지 않으면 누락 알림에 계속 나온다.
 9. **보고**: 바뀐 파일 목록과 test 결과를 보인다. 넣은 규칙에 따라, 이 작업 자체를 세부 작업별로 나눠 commit할지 사용자에게 묻는다.
 10. **사용자에게 남길 일** (Claude가 하지 않는다)
+    - push한 뒤 GitHub의 Actions에서 `commit-names`가 도는지 본다. PR을 막으려면 main 보호의 필수 검사에 `commit-names`를 넣는다. 작업 branch에 직접 push한 commit은 막지 못하고 실패로 알리기만 한다.
     - 새 세션에서 작은 작업 두세 가지를 한 번에 시켜, 작업마다 commit이 나뉘는지 본다. hook은 지금 세션에는 바로 적용되지 않을 수 있다.
     - 다른 사람이 clone하면 `git config core.hooksPath .githooks`를 한 번 실행하게 README에 적는다. 모듈별 branch 저장소에서는 대신 `/module-setup`(또는 `setup.py setup <내 모듈>`)을 적는다.
     - `git add`, `git commit`을 허용하지 않은 환경에서는 commit마다 승인 창이 뜬다. 필요하면 permission에서 허용한다.

@@ -3,7 +3,7 @@
 사용:
   python3 install.py lead   <저장소> <설계 파일.json> [--with-pr] [--dry-run]
   python3 install.py tree   <설계 파일.json>      만들 폴더 구조를 출력한다
-  python3 install.py ruleset [--with-pr] [--approvals=N]   GitHub ruleset JSON을 출력한다(팀이면 N=1)
+  python3 install.py ruleset [--with-pr] [--with-commit-names] [--approvals=N]   GitHub ruleset JSON을 출력한다(팀이면 N=1)
   python3 install.py ruleset-backup                       backup/*의 삭제와 force push를 막는 ruleset JSON
 """
 import json
@@ -153,8 +153,8 @@ def lead(repo, spec_path, with_pr, dry):
     print("\nREADME.md에 더할 절:\n" + readme_section(spec))
 
 
-def ruleset(with_pr, approvals):
-    checks = ["guard", "test"] + (["report"] if with_pr else [])
+def ruleset(with_pr, approvals, with_commit_names=False):
+    checks = ["guard", "test"] + (["report"] if with_pr else []) + (["commit-names"] if with_commit_names else [])
     return json.dumps({
         "name": "main 보호",
         "target": "branch",
@@ -192,7 +192,7 @@ def main():
     args = [a for a in argv if not a.startswith("--")]
     approvals = next((int(a.split("=", 1)[1]) for a in argv if a.startswith("--approvals=")), 0)
     if args[:1] == ["ruleset"] and len(args) == 1:
-        return print(ruleset(with_pr, approvals))
+        return print(ruleset(with_pr, approvals, "--with-commit-names" in argv))
     if args[:1] == ["ruleset-backup"] and len(args) == 1:
         return print(backup_ruleset())
     if args[:1] == ["tree"] and len(args) == 2:

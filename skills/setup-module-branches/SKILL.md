@@ -77,8 +77,8 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
 8. **.gitignore 확인**: `git status --short --untracked-files=all`에 캐시나 도구 상태 폴더(예: `.omc/`)가 보이면 `.gitignore`에 더할지 묻는다.
 9. **원격에 올리기** ✋: 바뀐 파일을 이 저장소의 commit 규칙에 따라 commit하고 main에 push한다. main에 직접 올리는 push는 main 보호를 켜기 전, 이 한 번뿐이다. push 전에 비밀값이 없는지 본다. push 뒤 `git ls-tree -r --name-only origin/main`으로 원격에 구조가 그대로 있는지 보인다.
 10. **GitHub 설정** ✋: 각 명령을 실행하기 전에 내용을 보인다. 저장소 관리자 권한이 있어야 된다.
-   - main 보호 ruleset: `install.py ruleset [--with-pr] [--approvals=1]`의 JSON을 보이고
-     `gh api -X POST repos/<owner>/<repo>/rulesets --input -`로 만든다. 지우기 금지, force push 금지, PR 필수, 필수 검사(`guard`, `test`, AI 리뷰를 넣었으면 `report`)다.
+   - main 보호 ruleset: `install.py ruleset [--with-pr] [--with-commit-names] [--approvals=1]`의 JSON을 보이고
+     `gh api -X POST repos/<owner>/<repo>/rulesets --input -`로 만든다. 지우기 금지, force push 금지, PR 필수, 필수 검사(`guard`, `test`, AI 리뷰를 넣었으면 `report`, `.github/workflows/commit-names.yml`이 있으면 `commit-names`)다.
    - 복구 지점 보호 ruleset: `install.py ruleset-backup`의 JSON으로 같은 명령을 한 번 더 실행한다. `backup.yml`이 main의 정상 push마다 옮기는 `backup/main`의 삭제와 force push를 막는다. main이 force push로 덮이면 이 branch가 덮이기 전의 main이다.
    - AI 리뷰를 넣었으면 auto-merge와 merge 뒤 branch 삭제를 켠다: `gh api -X PATCH repos/<owner>/<repo> -F allow_auto_merge=true -F delete_branch_on_merge=true`.
    - 같은 이름의 ruleset이 이미 있으면(`gh api repos/<owner>/<repo>/rulesets`) 새로 만들지 않고 차이를 보이고 묻는다.
