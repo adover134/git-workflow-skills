@@ -48,7 +48,9 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - `.claude/hooks/git_guard.py`(`/git-workflow:setup-release`), `.githooks/commit-msg`(`/git-workflow:setup-commit-rules`)가 있는지 알린다. 없어도 진행할 수 있다.
 3. **나머지 정하기** ✋
    - AI 리뷰(`--with-pr`)를 넣을지. PR마다 GitHub의 컴퓨터에서 `gemma4:12b`가 diff를 읽고 변경 보고서를 단다. 작은 diff에 약 4분, merge를 막지 않는다. public 저장소는 무료, private 무료 계정은 한 달 약 2,000분 안에서 쓴다.
-   - 혼자인지 팀인지. 팀이면 merge 전에 다른 사람의 승인 1개를 요구한다.
+   - 혼자인지 팀인지. 팀이면 merge 전에 누구의 승인을 받을지 고르게 한다.
+     - 승인 담당자나 팀장 한 명(권장): 승인 담당자는 테스트 담당자처럼 merge 전에 PR을 확인하는 사람이다. 모듈 담당과는 다른 역할이다. 팀장과 승인 담당자의 GitHub 아이디를 묻는다. 팀장은 저장소 관리자, 승인 담당자는 저장소에 쓰기 권한이 있는 사람이어야 한다.
+     - 아무나 한 명: 10단계의 `--approvals=1`.
 4. **구조 설계 보이기** ✋
    1단계의 답을 설계 JSON으로 만들어 stdin으로 넘긴다. 파일로 저장하지 않는다.
    ```bash
@@ -62,6 +64,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    이 명령이 만들 폴더 구조와 파일 목록을 출력한다. 기본 test(pytest)인 모듈마다 `README.md`(하는 일, 담당, 부르는 모듈, 연결 방법을 적을 자리), `requirements.txt`(가상환경은 모듈마다 따로), `src/.gitkeep`(빈 폴더도 원격에 보이게), `tests/test_layout.py`(모듈마다 test가 하나는 있어야 test.yml이 통과한다)가 생긴다. 다른 test의 모듈에는 `README.md`만 생긴다. `test.yml`은 README의 모듈 표를 읽어 모듈마다 그 폴더에서 test 명령을 돌린다. 맨 위에는 검사 파일, workflow, `.gitignore`, 팀원용 `/module-setup` skill과 그 script, 세션 시작 hook(`.claude/settings.json`)이 생긴다.
    구조를 보이고 고칠 것을 묻는다. 고치면 JSON을 고쳐 다시 보인다. 이미 있는 파일이 있다고 나오면 멈추고, 기존 파일과 `${CLAUDE_SKILL_DIR}/templates/`를 비교해 어떻게 합칠지 묻는다. 덮어쓰지 않는다.
 5. **구조 만들기**: 같은 JSON으로 같은 명령을 `--dry-run` 없이.
+   3단계에서 승인 담당자를 정했으면 `install.py codeowners @<팀장> @<승인담당자>`의 출력을 `.github/CODEOWNERS`로 쓴다. 이미 있으면 덮어쓰지 않고 차이를 보이고 묻는다.
 6. **README.md와 CLAUDE.md** ✋: 4단계가 출력한 "모듈" 절(모듈 표)을 `README.md`에, "모듈 규칙" 절을 `CLAUDE.md`에 더할 diff를 보이고, 승인을 받은 뒤 고친다. 파일이 없으면 새로 만든다.
 7. **test**
    - `python3 -m pytest tests -q` (guard 시험과 모듈 표 읽기 시험)
@@ -79,6 +82,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
 10. **GitHub 설정** ✋: 각 명령을 실행하기 전에 내용을 보인다. 저장소 관리자 권한이 있어야 된다.
    - main 보호 ruleset: `install.py ruleset [--with-pr] [--with-commit-names] [--approvals=1]`의 JSON을 보이고
      `gh api -X POST repos/<owner>/<repo>/rulesets --input -`로 만든다. 지우기 금지, force push 금지, PR 필수, 필수 검사(`guard`, `test`, AI 리뷰를 넣었으면 `report`, `.github/workflows/commit-names.yml`이 있으면 `commit-names`)다.
+   - 승인 담당자나 팀장의 승인(3단계에서 골랐을 때): 위의 ruleset은 `--approvals` 없이 만들고, `install.py ruleset-approvers`의 JSON으로 ruleset을 하나 더 만든다. 누구도 자기 PR을 승인할 수 없으므로, 팀장의 PR은 승인 담당자가 승인하거나 팀장이 관리자의 예외로 merge한다(PR 화면의 "bypass" 선택). 예외는 이 ruleset에만 걸려 `guard`와 `test`는 팀장도 통과해야 한다. `gh api repos/<owner>/<repo>/codeowners/errors`가 빈 목록인지 본다(없는 아이디, 쓰기 권한이 없는 사람이 나온다).
    - 복구 지점 보호 ruleset: `install.py ruleset-backup`의 JSON으로 같은 명령을 한 번 더 실행한다. `backup.yml`이 main의 정상 push마다 옮기는 `backup/main`의 삭제와 force push를 막는다. main이 force push로 덮이면 이 branch가 덮이기 전의 main이다.
    - AI 리뷰를 넣었으면 auto-merge와 merge 뒤 branch 삭제를 켠다: `gh api -X PATCH repos/<owner>/<repo> -F allow_auto_merge=true -F delete_branch_on_merge=true`.
    - 같은 이름의 ruleset이 이미 있으면(`gh api repos/<owner>/<repo>/rulesets`) 새로 만들지 않고 차이를 보이고 묻는다.

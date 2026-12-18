@@ -4,9 +4,12 @@
   python3 install.py lead   <저장소> <설계 파일.json> [--with-pr] [--dry-run]
   python3 install.py tree   <설계 파일.json>      만들 폴더 구조를 출력한다
   python3 install.py ruleset [--with-pr] [--with-commit-names] [--approvals=N]   GitHub ruleset JSON을 출력한다(팀이면 N=1)
+  python3 install.py codeowners @팀장 [@승인담당자 ...]     .github/CODEOWNERS의 내용(모든 PR을 승인할 사람)
+  python3 install.py ruleset-approvers                    CODEOWNERS에 적힌 사람의 승인을 요구하는 ruleset JSON(저장소 관리자는 자기 PR을 승인 없이 merge할 수 있다)
   python3 install.py ruleset-backup                       backup/*의 삭제와 force push를 막는 ruleset JSON
 """
 import json
+import re
 import stat
 import sys
 from pathlib import Path
@@ -175,6 +178,28 @@ def ruleset(with_pr, approvals, with_commit_names=False):
     }, ensure_ascii=False, indent=2)
 
 
+def codeowners(people):
+    if bad := [x for x in people if not re.fullmatch(r"@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9_.-]+)?", x)]:
+        die(f"GitHub 아이디는 @아이디나 @조직/팀으로 적습니다: {bad}")
+    return "# 모든 PR을 승인할 사람: 팀장과 승인 담당자(테스트 담당자 등). 이 중 한 명이 승인하면 된다\n* " + " ".join(people)
+
+
+def approvers_ruleset():
+    """승인 규칙만 따로 둔다. 자기 PR은 승인할 수 없어 저장소 관리자(팀장)에게 예외를 주는데,
+    예외는 ruleset마다 걸리므로 "main 보호"의 guard와 test는 관리자도 건너뛰지 못한다."""
+    return json.dumps({
+        "name": "승인 담당자 승인",
+        "target": "branch",
+        "enforcement": "active",
+        "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+        "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request"}],   # 5 = admin
+        "rules": [{"type": "pull_request", "parameters": {
+            "required_approving_review_count": 1, "dismiss_stale_reviews_on_push": True,
+            "require_code_owner_review": True, "require_last_push_approval": False,
+            "required_review_thread_resolution": False}}],
+    }, ensure_ascii=False, indent=2)
+
+
 def backup_ruleset():
     return json.dumps({
         "name": "복구 지점 보호",
@@ -193,6 +218,10 @@ def main():
     approvals = next((int(a.split("=", 1)[1]) for a in argv if a.startswith("--approvals=")), 0)
     if args[:1] == ["ruleset"] and len(args) == 1:
         return print(ruleset(with_pr, approvals, "--with-commit-names" in argv))
+    if args[:1] == ["codeowners"] and len(args) > 1:
+        return print(codeowners(args[1:]))
+    if args[:1] == ["ruleset-approvers"] and len(args) == 1:
+        return print(approvers_ruleset())
     if args[:1] == ["ruleset-backup"] and len(args) == 1:
         return print(backup_ruleset())
     if args[:1] == ["tree"] and len(args) == 2:
