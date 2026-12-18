@@ -98,6 +98,7 @@ def lead_files(repo, spec, with_pr):
     if with_pr:
         files[".github/pull_request_template.md"] = text("pr/pull_request_template.md")
         files["review.py"] = text("pr/review.py")
+        files["tests/test_review.py"] = text("pr/test_review.py")
         files[".github/workflows/pr.yml"] = text("pr/pr.yml")
     return files, claude
 

@@ -29,11 +29,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}   # review.py는 main의 것을 쓴다
+      - id: diff   # AI에 보낼 파일이 없으면(문서만 바꿨거나 너무 긴 PR) Ollama를 설치하지 않는다
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr diff "$PR" -R "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/pr.diff"
+          n=$(python3 review.py --count < "$RUNNER_TEMP/pr.diff")
+          echo "files=$n" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
+        if: ${{ steps.diff.outputs.files != '0' }}
         with:
           path: ~/.ollama/models
           key: ollama-gemma4-12b
       - name: Ollama 설치와 실행(cloud 기능 끔, 127.0.0.1만)
+        if: ${{ steps.diff.outputs.files != '0' }}
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
           sudo systemctl stop ollama || true
@@ -41,11 +51,7 @@ jobs:
           for i in $(seq 30); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 1; done
           ollama pull "$MODEL"
       - id: review
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
         run: |
-          gh pr diff "$PR" -R "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/pr.diff"
           python3 review.py < "$RUNNER_TEMP/pr.diff" > "$RUNNER_TEMP/review.md"
           { echo 'review<<EOF_REVIEW'; cat "$RUNNER_TEMP/review.md"; echo 'EOF_REVIEW'; } >> "$GITHUB_OUTPUT"
 

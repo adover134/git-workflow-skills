@@ -47,7 +47,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - `git status --short`가 비어 있지 않으면 목록을 보이고, 이어서 할지 묻는다.
    - `.claude/hooks/git_guard.py`(`/git-workflow:setup-release`), `.githooks/commit-msg`(`/git-workflow:setup-commit-rules`)가 있는지 알린다. 없어도 진행할 수 있다.
 3. **나머지 정하기** ✋
-   - AI 리뷰(`--with-pr`)를 넣을지. PR마다 GitHub의 컴퓨터에서 `gemma4:12b`가 diff를 읽고 변경 보고서를 단다. 작은 diff에 약 4분, merge를 막지 않는다. public 저장소는 무료, private 무료 계정은 한 달 약 2,000분 안에서 쓴다.
+   - AI 리뷰(`--with-pr`)를 넣을지. PR마다 GitHub의 컴퓨터에서 `gemma4:12b`가 diff를 읽고 변경 보고서를 단다. 작은 diff에 약 4분, merge를 막지 않는다. 문서, lock 파일, 데이터는 보내지 않는다(`review.py`의 `SKIP`을 저장소에 맞게 고친다). public 저장소는 무료, private 무료 계정은 한 달 약 2,000분 안에서 쓴다.
    - 혼자인지 팀인지. 팀이면 merge 전에 누구의 승인을 받을지 고르게 한다.
      - 승인 담당자나 팀장 한 명(권장): 승인 담당자는 테스트 담당자처럼 merge 전에 PR을 확인하는 사람이다. 모듈 담당과는 다른 역할이다. 팀장과 승인 담당자의 GitHub 아이디를 묻는다. 팀장은 저장소 관리자, 승인 담당자는 저장소에 쓰기 권한이 있는 사람이어야 한다.
      - 아무나 한 명: 10단계의 `--approvals=1`.
