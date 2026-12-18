@@ -9,7 +9,11 @@ argument-hint: <버전>
 
 1. 확인: `{{WORK_BRANCH}}` branch이고 `git status --short`가 비었는지, test가 통과하는지,
    tag `v$ARGUMENTS`와 branch `{{RELEASE_PREFIX}}$ARGUMENTS`가 local과 원격에 없는지 본다. 어긋나면 멈춘다.
-2. 준비: 이전 버전 tag부터 지금 commit까지의 변경을 정리한다({{PREP}}). 그 뒤 commit하고 tag `v$ARGUMENTS`를 붙인다.
+2. 준비: 이전 버전 tag부터 지금 commit까지의 변경을 정리한다({{PREP}}).
+   - `python3 "${CLAUDE_SKILL_DIR}/release.py" $ARGUMENTS`로 바뀔 버전 파일과 CHANGELOG 초안을 보이고, 승인을 받은 뒤 `--write`를 붙여 쓴다.
+   - 초안은 commit 이름을 모은 것이다. 쓰는 사람에게 필요 없는 항목을 빼고 겹치는 것을 합친 diff를 보이고 승인을 받는다.
+   - lock 파일(`package-lock.json`, `uv.lock` 등)에도 버전이 있으면 그 도구의 명령으로 갱신한다.
+   - `python3 "${CLAUDE_SKILL_DIR}/release.py" $ARGUMENTS --check`가 통과하면 commit하고 tag `v$ARGUMENTS`를 붙인다.
 3. 그 commit에서 branch `{{RELEASE_PREFIX}}$ARGUMENTS`를 만든다.
 4. `{{WORK_BRANCH}}`에서 지울 것(이전 버전의 산출물, 문서)을 목록으로 보이고 승인을 받은 뒤 지운다.
 5. 문서 diff를 보이고 승인을 받은 뒤 commit한다.

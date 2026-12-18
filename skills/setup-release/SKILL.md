@@ -10,7 +10,7 @@ argument-hint: "[작업 branch] [release prefix]"
 | 층 | 두는 곳 |
 |---|---|
 | 규칙 | `CLAUDE.md`의 "버전과 branch" 절 |
-| 절차 | `.claude/skills/release-version/SKILL.md` (사용자만 부름) |
+| 절차 | `.claude/skills/release-version/SKILL.md` (사용자만 부름)와 그 script `release.py`(버전 파일 맞추기, CHANGELOG 초안) |
 | 집행 | `.claude/hooks/git_guard.py` + `.claude/settings.json`의 PreToolUse hook, 원격 branch protection |
 
 인자: 작업 branch `$0`, release prefix `$1`. 비어 있으면 사용자에게 묻는다(예: `main`, `release/`).
@@ -20,17 +20,19 @@ argument-hint: "[작업 branch] [release prefix]"
 1. **확인**
    - 저장소 맨 위에서 실행 중인지(`git rev-parse --show-toplevel`), `python3`가 있는지 본다.
    - `git status --short`가 비어 있지 않으면 그 목록을 보이고, 이어서 할지 묻는다.
-   - 아래 파일이 이미 있는지 본다: `.claude/hooks/git_guard.py`, `tests/test_git_guard.py`, `.claude/skills/release-version/SKILL.md`, `.claude/settings.json`, `CLAUDE.md`.
+   - 아래 파일이 이미 있는지 본다: `.claude/hooks/git_guard.py`, `tests/test_git_guard.py`, `tests/test_release.py`, `.claude/skills/release-version/`, `.claude/settings.json`, `CLAUDE.md`.
 2. **준비 단계 정하기** ✋
-   release-version의 2단계는 이전 버전 tag부터 지금 commit까지의 변경을 정리하는 준비다. 이 저장소에서 그 준비로 무엇을 고치는지 묻는다(예: "CHANGELOG에 이번 버전을 쓰고 `pyproject.toml`의 version을 고친다").
-   함께 묻는다: 내장 명령 `/ship`과 `/steward`를 이 저장소에서 끌지(권장). `/ship`이 스스로 하는 commit과 push에는 push를 묻는 hook이 돌지 않고, watch 중의 commit과 push에는 저장소의 git hook도 돌지 않는다. 끄면 팀원 모두 이 저장소에서 두 명령을 쓸 수 없다. 끄지 않겠다고 하면 3, 4단계의 명령에 `--keep-ship`을 붙인다.
+   release-version의 2단계는 이전 버전 tag부터 지금 commit까지의 변경을 정리하는 준비다. 이 저장소에서 그 준비로 무엇을 고치는지 묻는다(예: "README의 버전 표에 이번 버전을 더한다"). 버전 파일과 CHANGELOG는 `release.py`가 하므로 여기에 넣지 않는다. 그 밖에 할 것이 없으면 준비 단계에 "버전 파일과 CHANGELOG"라고 적는다.
+   - 버전 파일: 3단계의 명령을 먼저 한 번 돌려 "버전이 적힌 파일" 후보를 보이고, 이 저장소의 버전과 함께 올릴 파일을 고르게 한다. 하위 package처럼 버전을 따로 쓰는 파일은 넣지 않는다. 고른 파일을 `--version-files=<파일,파일>`로 준다.
+   - CHANGELOG: `CHANGELOG.md`에 초안을 쓸지 묻는다. 변경 기록을 다른 곳에 두면 `--no-changelog`를 붙인다.
+   - `/ship`: 내장 명령 `/ship`과 `/steward`를 이 저장소에서 끌지 묻는다(권장). `/ship`이 스스로 하는 commit과 push에는 push를 묻는 hook이 돌지 않고, watch 중의 commit과 push에는 저장소의 git hook도 돌지 않는다. 끄면 팀원 모두 이 저장소에서 두 명령을 쓸 수 없다. 끄지 않겠다고 하면 3, 4단계의 명령에 `--keep-ship`을 붙인다.
 3. **쓸 파일 보이기** ✋
    ```bash
-   python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" . "<작업 branch>" "<release prefix>" "<준비 단계>" --dry-run
+   python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" . "<작업 branch>" "<release prefix>" "<준비 단계>" --version-files="<파일,파일>" --dry-run
    ```
    이미 있는 파일이 있다고 나오면 멈춘다. 기존 파일과 `${CLAUDE_SKILL_DIR}/templates/`의 파일을 비교해 보이고, 어떻게 합칠지 사용자에게 묻는다. 덮어쓰지 않는다.
 4. **파일 쓰기**: 같은 명령을 `--dry-run` 없이 실행한다.
-5. **test**: `python3 -m pytest tests/test_git_guard.py -q`. pytest가 없으면 설치를 묻는다. 실패하면 멈추고 보고한다.
+5. **test**: `python3 -m pytest tests/test_git_guard.py tests/test_release.py -q`. pytest가 없으면 설치를 묻는다. 실패하면 멈추고 보고한다.
 6. **시작 버전 tag** ✋
    `git tag -l 'v*'`가 비어 있을 때만 한다. 프로젝트의 시작(README를 처음 만든 commit)에 tag `v0.0.0`을 붙인다. release branch는 만들지 않는다.
    - 그 commit을 찾는다: `git log --diff-filter=A --format='%h %ad %s' --date=short -- ':(glob)README*' | tail -1`
