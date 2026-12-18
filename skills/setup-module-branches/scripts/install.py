@@ -56,12 +56,12 @@ def tree(mods, with_pr):
         head, pad = ("└── ", "    ") if i == len(mods) - 1 else ("├── ", "│   ")
         lines.append(f"{head}{m['path']}/  {m['name']}: {m['role']}")
         if m["test"] == PY_TEST:
-            lines += [f"{pad}├── README.md        역할, 담당, 연결 방법",
+            lines += [f"{pad}├── README.md        역할, 연결 방법",
                       f"{pad}├── requirements.txt 이 모듈의 가상환경({m['path']}/.venv)에 설치",
                       f"{pad}├── src/.gitkeep     code를 둘 곳",
                       f"{pad}└── tests/test_layout.py"]
         else:
-            lines.append(f"{pad}└── README.md        역할, 담당, 연결 방법. test: {m['test']}")
+            lines.append(f"{pad}└── README.md        역할, 연결 방법. test: {m['test']}")
     return "\n".join(lines)
 
 
