@@ -34,7 +34,7 @@ argument-hint: "[종류,종류,...]"
    python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" . "<종류,종류,...>" --work="<작업 branch>" --dry-run
    ```
    작업 branch는 직접 push하는 branch다(CLAUDE.md의 "버전과 branch" 절). 원격이 GitHub가 아니면 `--no-ci`를 붙인다.
-   이미 있는 파일이 있다고 나오면 멈춘다. 기존 파일과 `${CLAUDE_SKILL_DIR}/templates/`의 파일을 비교해 보이고, 어떻게 합칠지 사용자에게 묻는다. 덮어쓰지 않는다.
+   `확인 필요`로 나온 파일이 있으면 명령이 차이를 보이고 멈춘다. 아래 "이미 있는 파일"대로 정한다.
 4. **파일 쓰기**: 같은 명령을 `--dry-run` 없이 실행한다.
 5. **이름 검사 켜기** ✋: `git config core.hooksPath .githooks`. 이 설정은 clone마다 한 번 해야 한다고 알린다.
 6. **test**: `python3 -m pytest tests/test_commit_msg.py tests/test_commit_reminder.py -q`. pytest가 없으면 설치를 묻는다. 실패하면 멈추고 보고한다.
@@ -50,5 +50,25 @@ argument-hint: "[종류,종류,...]"
     - 새 세션에서 작은 작업 두세 가지를 한 번에 시켜, 작업마다 commit이 나뉘는지 본다. hook은 지금 세션에는 바로 적용되지 않을 수 있다.
     - 다른 사람이 clone하면 `git config core.hooksPath .githooks`를 한 번 실행하게 README에 적는다. 모듈별 branch 저장소에서는 대신 `/module-setup`(또는 `setup.py setup <내 모듈>`)을 적는다.
     - `git add`, `git commit`을 허용하지 않은 환경에서는 commit마다 승인 창이 뜬다. 필요하면 permission에서 허용한다.
+
+## 이미 있는 파일
+
+설치 명령은 다시 실행해도 된다. 중간에 실패했으면 같은 명령이 남은 파일을 이어서 쓴다. 파일마다 이렇게 한다.
+
+| 표시 | 뜻 | 하는 일 |
+|---|---|---|
+| 새로 씀 | 파일이 없음 | 쓴다 |
+| 같음 | 새 내용과 같음 | 그대로 둔다 |
+| 업데이트 | 설치한 뒤 고친 적이 없고 새 내용이 있음 | 새 내용으로 바꾼다 |
+| 직접 고침 | 저장소에서 고쳤고 새로 바뀐 내용은 없음 | 그대로 둔다 |
+| 두지 않음 | 지우기로 정한 파일 | 쓰지 않는다 |
+| 확인 필요 | 저장소에서 고쳤는데 새 내용도 바뀌었거나, 설치 기록이 없음 | 차이를 보이고, 아무 파일도 쓰지 않고 멈춘다 |
+
+"확인 필요" 파일은 차이를 사용자에게 보이고 파일마다 묻는다 ✋
+- 새 내용으로 바꾼다: 같은 명령에 `--overwrite=<파일,...>`. commit하지 않은 변경이 있으면 멈춘다.
+- 저장소에서 고친 것을 살린다: 새 내용에서 필요한 부분을 그 파일에 합친 뒤 `--keep=<파일,...>`.
+- 지운 파일을 다시 넣지 않는다: `--keep=<파일,...>`.
+
+설치 기록은 `.claude/git-workflow.json`이다. 손으로 고치지 않고, 다른 파일과 함께 commit한다.
 
 하지 않는 것: push. `--no-verify`로 검사를 건너뛰는 것.

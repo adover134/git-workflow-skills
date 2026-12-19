@@ -1,7 +1,10 @@
-"""setup-release의 파일을 대상 저장소에 쓴다. 이미 있는 파일은 덮어쓰지 않고 멈춘다.
+"""setup-release의 파일을 대상 저장소에 쓰거나 새 버전에 맞춘다. 직접 고친 파일은 묻지 않고 덮지 않는다(lib/installer.py).
 
-사용: python3 install.py <저장소 경로> <작업 branch> <release prefix> <준비 단계 문장>
+사용:
+  python3 install.py <저장소 경로> <작업 branch> <release prefix> <준비 단계 문장>
       [--version-files=<파일,파일>] [--no-changelog] [--keep-ship] [--dry-run]
+  python3 install.py --update <저장소 경로> [--dry-run]    설치할 때의 인자로 지금 plugin 버전에 맞춘다
+  둘 다 [--keep=<파일,...>] [--overwrite=<파일,...>]
 
 내장 명령 `/ship`과 `/steward`는 push 질문 hook을 거치지 않으므로 settings.json의 env로 끈다.
 --keep-ship을 주면 끄지 않는다.
@@ -13,6 +16,9 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+from installer import Install, add_hook, flag, saved_args  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1] / "templates"
 HOOK_CMD = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/git_guard.py"'
@@ -46,63 +52,50 @@ def release_script(version_files, changelog):
     return text if changelog else text.replace('CHANGELOG = "CHANGELOG.md"', 'CHANGELOG = ""', 1)
 
 
-def plan(repo, work, prefix, prep, version_files, changelog):
+def plan(work, prefix, prep, version_files, changelog):
     values = {"WORK_BRANCH": work, "RELEASE_PREFIX": prefix, "PREP": prep}
     guard = (HERE / "git_guard.py").read_text()
     guard = guard.replace('RELEASE_PREFIX = "release/"', f"RELEASE_PREFIX = {json.dumps(prefix)}")
     return {
-        repo / ".claude/hooks/git_guard.py": guard,
-        repo / "tests/test_git_guard.py": (HERE / "test_git_guard.py").read_text(),
-        repo / "tests/test_release.py": (HERE / "test_release.py").read_text(),
-        repo / ".claude/skills/release-version/release.py": release_script(version_files, changelog),
-        repo / ".claude/skills/release-version/SKILL.md": fill((HERE / "release-version.md").read_text(), values),
+        ".claude/hooks/git_guard.py": guard,
+        "tests/test_git_guard.py": (HERE / "test_git_guard.py").read_text(),
+        "tests/test_release.py": (HERE / "test_release.py").read_text(),
+        ".claude/skills/release-version/release.py": release_script(version_files, changelog),
+        ".claude/skills/release-version/SKILL.md": fill((HERE / "release-version.md").read_text(), values),
     }
 
 
-def merged_settings(path, keep_ship):
-    """(새 settings.json 내용, 더한 것의 이름들). 이미 있는 값은 바꾸지 않는다."""
-    data = json.loads(path.read_text()) if path.exists() else {}
-    added = []
-    entries = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
-    if not any(h.get("command") == HOOK_CMD for e in entries for h in e.get("hooks", [])):
-        entries.append({"matcher": "Bash", "hooks": [{"type": "command", "command": HOOK_CMD}]})
-        added.append("hook")
-    if not keep_ship and SHIP_OFF not in data.get("env", {}):
-        data.setdefault("env", {})[SHIP_OFF] = "1"
-        added.append(f"env {SHIP_OFF}=1")
-    return json.dumps(data, ensure_ascii=False, indent=2) + "\n", added
+def merge(keep_ship):
+    def into(settings):
+        added = ["PreToolUse hook"] if add_hook(settings, "PreToolUse", HOOK_CMD, matcher="Bash") else []
+        if not keep_ship and SHIP_OFF not in settings.get("env", {}):
+            settings.setdefault("env", {})[SHIP_OFF] = "1"
+            added.append(f"env {SHIP_OFF}=1")
+        return added
+    return into
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    dry = "--dry-run" in sys.argv
-    if len(args) != 4:
+    argv = sys.argv[1:]
+    args = [a for a in argv if not a.startswith("--")]
+    update = "--update" in argv
+    if len(args) != (1 if update else 4):
         sys.exit(__doc__)
-    repo, work, prefix, prep = Path(args[0]).resolve(), args[1], args[2], args[3]
+    repo = Path(args[0]).resolve()
     if not (repo / ".git").exists():
         sys.exit(f"git 저장소가 아닙니다: {repo}")
+    a = saved_args(repo, "setup-release") if update else {
+        "work": args[1], "prefix": args[2], "prep": args[3], "version_files": flag(argv, "version-files"),
+        "changelog": "--no-changelog" not in argv, "keep_ship": "--keep-ship" in argv}
     found = version_candidates(repo)
-    chosen = [f for a in sys.argv if a.startswith("--version-files=") for f in a.split("=", 1)[1].split(",") if f]
-    if missing := [f for f in chosen if f not in found]:
+    if missing := [f for f in a["version_files"] if f not in found]:
         sys.exit(f"버전이 적힌 자리를 찾지 못한 파일: {', '.join(missing)}")
-    files = plan(repo, work, prefix, prep, chosen, "--no-changelog" not in sys.argv)
-    exists = [str(p.relative_to(repo)) for p in files if p.exists()]
-    if exists:
-        sys.exit("이미 있는 파일이라 멈춥니다(직접 비교해 합치세요): " + ", ".join(exists))
-    settings = repo / ".claude/settings.json"
-    new_settings, added = merged_settings(settings, "--keep-ship" in sys.argv)
-    for p in files:
-        print(("쓸 파일: " if dry else "씀: ") + str(p.relative_to(repo)))
-    print("버전이 적힌 파일: " + (", ".join(f"{f} {v}" + (" (맞춤)" if f in chosen else "") for f, v in found.items()) or "없음"))
-    print(f"settings.json에 {', '.join(added)} 추가{' 예정' if dry else '함'}" if added else "settings.json: 더할 것이 없음")
-    if dry:
-        return
-    for p, text in files.items():
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
-    if added:
-        settings.parent.mkdir(parents=True, exist_ok=True)
-        settings.write_text(new_settings)
+    files = plan(a["work"], a["prefix"], a["prep"], a["version_files"], a["changelog"])
+    job = Install(repo, "setup-release", a, files, merge(a["keep_ship"]), (HERE / "claude_section.md").read_text(), argv)
+    print("버전이 적힌 파일: " + (", ".join(f"{f} {v}" + (" (맞춤)" if f in a["version_files"] else "") for f, v in found.items()) or "없음"))
+    job.report()
+    if not job.dry:
+        job.write()
 
 
 if __name__ == "__main__":

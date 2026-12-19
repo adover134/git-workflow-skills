@@ -23,7 +23,7 @@ argument-hint: "[모듈,...]"
 
 1. **확인**
    - git 저장소가 아니면 `git init -b main`을 할지 묻는다. 저장소 맨 위에서 실행 중인지 본다(`git rev-parse --show-toplevel`).
-   - 세 skill 중 이미 들어간 것이 있는지 본다: `.claude/hooks/git_guard.py`(1), `.githooks/commit-msg`(2), `guard.sh`(3). 있으면 그 단계를 건너뛸지 묻는다.
+   - 세 skill 중 이미 들어간 것이 있는지 본다: `.claude/hooks/git_guard.py`(1), `.githooks/commit-msg`(2), `guard.sh`(3). 설치 기록(`.claude/git-workflow.json`)에 그 skill이 있으면 파일은 다 들어간 것이다. 파일은 있는데 기록이 없으면 설치하다 멈췄거나 이전 버전으로 설치한 것이므로, 그 단계를 다시 실행해 남은 파일을 채운다. 기록이 있어도 파일 쓰기 뒤의 단계(tag `v0.0.0`, `core.hooksPath`, CLAUDE.md의 절, 원격에 올리기, main 보호)가 남았을 수 있으므로 그것도 본다.
    - 진행할 순서(아래 2\~6단계)를 보인다.
 2. **시작 commit** ✋
    README를 담은 commit이 없으면 프로젝트 이름과 한 줄 설명을 묻고 `README.md`를 만든다. test가 만드는 캐시가 다음 단계의 commit에 섞이지 않도록 `.gitignore`에 `__pycache__/`, `.pytest_cache/`를 함께 넣는다. 두 파일을 commit한다(`[문서] 프로젝트 시작`). 이 commit이 `v0.0.0`이 된다. README가 이미 있으면 `.gitignore`만 확인한다.
@@ -43,6 +43,6 @@ argument-hint: "[모듈,...]"
    - 3\~5단계에서 모은 "사용자에게 남길 일"을 겹치는 것을 합쳐 보인다. 예: 새 세션에서 push 확인 창이 뜨는지 보기. `setup-release`가 남기는 작업 branch 보호는 5단계의 main 보호로 끝났으므로 뺀다.
    - 팀원에게 전할 것: 저장소를 clone하고 그 폴더에서 Claude Code를 연다. Claude가 맡을 모듈을 묻고 `/module-setup`으로 설정한다. 이때 commit 이름 검사도 `.git/hooks/`에 복사되어 함께 켜진다. plugin 설치는 필요 없다.
 
-어느 단계에서 멈추면 거기서 끝낸다. 다시 부르면 1단계의 확인으로 끝난 단계를 건너뛴다.
+어느 단계에서 멈추면 거기서 끝낸다. 다시 부르면 1단계의 확인으로 끝난 단계를 건너뛰고 남은 것부터 한다.
 
 하지 않는 것: 각 skill이 하지 않는 것. PR merge.

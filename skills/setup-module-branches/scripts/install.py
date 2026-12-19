@@ -1,7 +1,9 @@
-"""setup-module-branches의 파일을 쓴다. 이미 있는 파일은 덮어쓰지 않고 멈춘다.
+"""setup-module-branches의 파일을 쓰거나 새 버전에 맞춘다. 직접 고친 파일은 묻지 않고 덮지 않는다(lib/installer.py).
 
 사용:
   python3 install.py lead   <저장소> <설계 파일.json> [--with-pr] [--dry-run]
+  python3 install.py --update <저장소> [--dry-run]        지금 plugin 버전에 맞춘다. 모듈 폴더는 건드리지 않는다
+      lead와 --update에는 [--keep=<파일,...>] [--overwrite=<파일,...>]를 붙일 수 있다
   python3 install.py tree   <설계 파일.json>      만들 폴더 구조를 출력한다
   python3 install.py ruleset [--with-pr] [--with-commit-names] [--approvals=N]   GitHub ruleset JSON을 출력한다(팀이면 N=1)
   python3 install.py codeowners @팀장 [@승인담당자 ...]     .github/CODEOWNERS의 내용(모든 PR을 승인할 사람)
@@ -10,14 +12,15 @@
 """
 import json
 import re
-import stat
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1] / "templates"
 IGNORE = [".env", ".venv/", "data/", "models/", ".claude/settings.local.json", "__pycache__/", ".pytest_cache/"]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(HERE / "member"))
-from skeleton import PY_TEST, module, module_files, problems, table_section  # noqa: E402
+from installer import Install, add_hook, saved, write  # noqa: E402
+from skeleton import PY_TEST, module, module_files, problems, read_table, table_section  # noqa: E402
 
 
 def die(msg):
@@ -76,11 +79,13 @@ def text(name):
     return (HERE / name).read_text()
 
 
-def lead_files(repo, spec, with_pr):
-    first = spec[0]
-    claude = (text("claude_section.md")
-              .replace("(A/login이면 A 모듈의 폴더만 고친다)", f"({first['name']}/login이면 {first['name']} 모듈의 폴더만 고친다)")
-              .replace("`git add A/`", f"`git add {first['path']}/`"))
+def claude_section(first):
+    return (text("claude_section.md")
+            .replace("(A/login이면 A 모듈의 폴더만 고친다)", f"({first['name']}/login이면 {first['name']} 모듈의 폴더만 고친다)")
+            .replace("`git add A/`", f"`git add {first['path']}/`"))
+
+
+def common_files(with_pr):
     files = {
         "guard.sh": text("guard.sh"),
         ".github/workflows/guard.yml": text("guard.yml"),
@@ -89,8 +94,6 @@ def lead_files(repo, spec, with_pr):
         "tests/test_guard.py": text("test_guard.py"),
         "tests/test_module_table.py": text("test_module_table.py"),
     }
-    for m in spec:
-        files.update(module_files(m))
     files[".claude/module/setup.py"] = text("member/setup.py")
     files[".claude/module/skeleton.py"] = text("member/skeleton.py")
     files[".claude/hooks/module_session.py"] = text("member/session.py")
@@ -100,19 +103,28 @@ def lead_files(repo, spec, with_pr):
         files["review.py"] = text("pr/review.py")
         files["tests/test_review.py"] = text("pr/test_review.py")
         files[".github/workflows/pr.yml"] = text("pr/pr.yml")
-    return files, claude
+    return files
 
 
 SESSION_CMD = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/module_session.py"'
 
 
-def merged_session_hook(path):
-    data = json.loads(path.read_text()) if path.exists() else {}
-    entries = data.setdefault("hooks", {}).setdefault("SessionStart", [])
-    if any(h.get("command") == SESSION_CMD for e in entries for h in e.get("hooks", [])):
-        return None
-    entries.append({"hooks": [{"type": "command", "command": SESSION_CMD, "timeout": 15}]})
-    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+def merge(settings):
+    return ["SessionStart hook"] if add_hook(settings, "SessionStart", SESSION_CMD, timeout=15) else []
+
+
+def new_module_files(repo, spec):
+    """모듈 폴더에 만들 파일. 이미 있는 파일은 담당자의 것이라 두고, 폴더에 파일이 있으면 .gitkeep도 넣지 않는다.
+    설치가 끝난 저장소(기록이 있음)에서는 폴더가 없는 모듈만 만든다. 담당자가 지운 파일을 되살리지 않는다."""
+    out, done = {}, saved(repo, "setup-module-branches")
+    for m in spec:
+        if done and (repo / m["path"]).is_dir():
+            continue
+        for name, body in module_files(m).items():
+            path = repo / name
+            if not path.exists() and not (path.name == ".gitkeep" and path.parent.is_dir() and any(path.parent.iterdir())):
+                out[name] = body or ""
+    return out
 
 
 def gitignore_lines(repo):
@@ -121,40 +133,38 @@ def gitignore_lines(repo):
     return [line for line in IGNORE if line not in have]
 
 
-def write(repo, files, dry):
-    exists = [p for p, t in files.items() if t is not None and (repo / p).exists()]
-    if exists:
-        die("이미 있는 파일이라 멈춥니다(직접 비교해 합치세요): " + ", ".join(exists))
-    for p, t in files.items():
-        if t is None and (repo / p).exists():
-            continue
-        print(("쓸 파일: " if dry else "씀: ") + p)
-        if not dry:
-            (repo / p).parent.mkdir(parents=True, exist_ok=True)
-            (repo / p).write_text(t or "")
-
-
-def lead(repo, spec_path, with_pr, dry):
-    spec = load_spec(spec_path)
-    files, claude = lead_files(repo, spec, with_pr)
-    if dry:
+def install(repo, spec, with_pr, argv, update):
+    modules = {} if update else new_module_files(repo, spec)
+    job = Install(repo, "setup-module-branches", {"with_pr": with_pr}, common_files(with_pr), merge,
+                  text("claude_section.md"), argv, executable=("guard.sh",))
+    if job.dry and not update:
         print(tree(spec, with_pr) + "\n")
-    write(repo, files, dry)
-    if not dry:
-        (repo / "guard.sh").chmod((repo / "guard.sh").stat().st_mode | stat.S_IXUSR)
-    settings = merged_session_hook(repo / ".claude/settings.json")
-    print(".claude/settings.json: " + ("SessionStart hook " + ("추가 예정" if dry else "추가함") if settings else "SessionStart hook이 이미 있음"))
-    if settings and not dry:
-        (repo / ".claude").mkdir(exist_ok=True)
-        (repo / ".claude/settings.json").write_text(settings)
+    for name in modules:
+        print(f"  모듈 폴더에 새로 씀: {name}")
     add = gitignore_lines(repo)
-    print(".gitignore에 더할 줄: " + (", ".join(add) if add else "없음"))
-    if add and not dry:
-        path = repo / ".gitignore"
-        old = path.read_text() if path.exists() else ""
-        path.write_text(old + ("" if not old or old.endswith("\n") else "\n") + "\n".join(add) + "\n")
-    print("\nCLAUDE.md에 더할 절:\n" + claude)
-    print("\nREADME.md에 더할 절:\n" + readme_section(spec))
+    print("  .gitignore에 더할 줄: " + (", ".join(add) if add else "없음"))
+    job.report()
+    if not job.dry:
+        for name, body in modules.items():
+            write(repo / name, body)
+        if add:
+            path = repo / ".gitignore"
+            old = path.read_text() if path.exists() else ""
+            write(path, old + ("" if not old or old.endswith("\n") else "\n") + "\n".join(add) + "\n")
+        job.write()
+    if spec:
+        print("\nCLAUDE.md의 절:\n" + claude_section(spec[0]))
+    if not update:
+        print("\nREADME.md에 더할 절:\n" + readme_section(spec))
+
+
+def update_modules(repo, argv):
+    """설치 기록이 없어도 된다. AI 리뷰를 넣었는지는 파일로, 모듈은 README의 모듈 표로 안다."""
+    if not (repo / "guard.sh").exists() and not saved(repo, "setup-module-branches"):
+        die("setup-module-branches를 설치한 적이 없는 저장소입니다")
+    with_pr = saved(repo, "setup-module-branches").get("args", {}).get("with_pr", (repo / ".github/workflows/pr.yml").exists())
+    readme = repo / "README.md"
+    install(repo, read_table(readme.read_text()) if readme.exists() else None, with_pr, argv, True)
 
 
 def ruleset(with_pr, approvals, with_commit_names=False):
@@ -214,7 +224,7 @@ def backup_ruleset():
 
 def main():
     argv = sys.argv[1:]
-    dry, with_pr = "--dry-run" in argv, "--with-pr" in argv
+    with_pr = "--with-pr" in argv
     args = [a for a in argv if not a.startswith("--")]
     approvals = next((int(a.split("=", 1)[1]) for a in argv if a.startswith("--approvals=")), 0)
     if args[:1] == ["ruleset"] and len(args) == 1:
@@ -227,14 +237,15 @@ def main():
         return print(backup_ruleset())
     if args[:1] == ["tree"] and len(args) == 2:
         return print(tree(load_spec(args[1]), with_pr))
-    if len(args) < 2:
+    update = "--update" in argv and len(args) == 1
+    if not update and not (args[:1] == ["lead"] and len(args) == 3):
         die(__doc__)
-    repo = Path(args[1]).resolve()
+    repo = Path(args[0 if update else 1]).resolve()
     if not (repo / ".git").exists():
         die(f"git 저장소 맨 위가 아닙니다: {repo}")
-    if args[0] == "lead" and len(args) == 3:
-        return lead(repo, args[2], with_pr, dry)
-    die(__doc__)
+    if update:
+        return update_modules(repo, argv)
+    install(repo, load_spec(args[2]), with_pr, argv, False)
 
 
 if __name__ == "__main__":

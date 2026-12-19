@@ -30,7 +30,7 @@ argument-hint: "[작업 branch] [release prefix]"
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" . "<작업 branch>" "<release prefix>" "<준비 단계>" --version-files="<파일,파일>" --dry-run
    ```
-   이미 있는 파일이 있다고 나오면 멈춘다. 기존 파일과 `${CLAUDE_SKILL_DIR}/templates/`의 파일을 비교해 보이고, 어떻게 합칠지 사용자에게 묻는다. 덮어쓰지 않는다.
+   `확인 필요`로 나온 파일이 있으면 명령이 차이를 보이고 멈춘다. 아래 "이미 있는 파일"대로 정한다.
 4. **파일 쓰기**: 같은 명령을 `--dry-run` 없이 실행한다.
 5. **test**: `python3 -m pytest tests/test_git_guard.py tests/test_release.py -q`. pytest가 없으면 설치를 묻는다. 실패하면 멈추고 보고한다.
 6. **시작 버전 tag** ✋
@@ -51,5 +51,25 @@ argument-hint: "[작업 branch] [release prefix]"
    - `/ship`을 껐으면 새 대화형 세션의 입력창에 `/ship`을 쳐서 목록에 없는지 본다. 폴더를 신뢰한 뒤에 적용되고, Claude Code 2.1.331 이상이 필요하다.
    - 원격에 branch protection을 켠다: 작업 branch의 force push와 삭제를 막는다. GitHub이면 Settings → Rules → Rulesets. release branch는 `/release-version`만 만들고 tag에서 다시 만들 수 있으므로 따로 보호하지 않는다.
    - 전역 hook이 따로 있으면 함께 돌 때도 확인 창이 뜨는지 위의 시험으로 본다.
+
+## 이미 있는 파일
+
+설치 명령은 다시 실행해도 된다. 중간에 실패했으면 같은 명령이 남은 파일을 이어서 쓴다. 파일마다 이렇게 한다.
+
+| 표시 | 뜻 | 하는 일 |
+|---|---|---|
+| 새로 씀 | 파일이 없음 | 쓴다 |
+| 같음 | 새 내용과 같음 | 그대로 둔다 |
+| 업데이트 | 설치한 뒤 고친 적이 없고 새 내용이 있음 | 새 내용으로 바꾼다 |
+| 직접 고침 | 저장소에서 고쳤고 새로 바뀐 내용은 없음 | 그대로 둔다 |
+| 두지 않음 | 지우기로 정한 파일 | 쓰지 않는다 |
+| 확인 필요 | 저장소에서 고쳤는데 새 내용도 바뀌었거나, 설치 기록이 없음 | 차이를 보이고, 아무 파일도 쓰지 않고 멈춘다 |
+
+"확인 필요" 파일은 차이를 사용자에게 보이고 파일마다 묻는다 ✋
+- 새 내용으로 바꾼다: 같은 명령에 `--overwrite=<파일,...>`. commit하지 않은 변경이 있으면 멈춘다.
+- 저장소에서 고친 것을 살린다: 새 내용에서 필요한 부분을 그 파일에 합친 뒤 `--keep=<파일,...>`.
+- 지운 파일을 다시 넣지 않는다: `--keep=<파일,...>`.
+
+설치 기록은 `.claude/git-workflow.json`이다. 손으로 고치지 않고, 다른 파일과 함께 commit한다.
 
 하지 않는 것: `v0.0.0` 밖의 tag, push, release branch 생성. 이 skill은 규칙을 넣기만 한다.
