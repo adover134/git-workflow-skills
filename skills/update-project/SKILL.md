@@ -22,7 +22,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py"` (아래에
      | `setup-commit-rules` | `.githooks/commit-msg` |
      | `setup-module-branches` | `guard.sh` |
    - 하나도 없으면 멈추고 `/git-workflow:setup-project`를 알린다.
-   - `guard.sh`가 있는 저장소는 main에 직접 push할 수 없다. 최신 main에서 `shared/update-git-workflow` branch를 만들지 묻는다 ✋ (`git fetch origin main && git switch -c shared/update-git-workflow origin/main`).
+   - `guard.sh`가 있는 저장소는 main에 직접 push할 수 없다. 최신 main에서 `shared/update-git-workflow` branch를 만들지 묻는다 ✋ (`git fetch origin main && git switch --no-track -c shared/update-git-workflow origin/main`).
 3. **바뀔 것 보이기** ✋: 2단계에서 찾은 skill마다 위 표의 순서로 실행한다.
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py" --update . --dry-run
@@ -53,6 +53,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py"` (아래에
 9. **보고**
    - 맞춘 skill과 버전, 바꾼 파일, 그대로 둔 파일, test 결과를 보인다.
    - hook은 새 세션부터 적용된다.
+   - `pr.yml`과 `review.py`가 함께 바뀌었으면 이 PR의 `ai-review`만 실패할 수 있다고 알린다. PR에서는 새 `pr.yml`이 main의 이전 `review.py`를 부르기 때문이다. 필수 검사가 아니라 merge를 막지 않고, merge한 뒤의 PR부터는 맞는 짝으로 돈다.
    - 모듈 저장소의 팀원은 할 일이 없다. PR이 merge되면 다음 세션을 열 때 push 전 검사가 main에 맞춰진다.
 
 하지 않는 것: push, PR merge, 모듈 폴더의 파일 바꾸기.
