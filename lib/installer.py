@@ -139,6 +139,9 @@ class Install:
         print(f"  settings.json: {', '.join(self.added) + ' 추가' if self.added else '더할 것이 없음'}")
         if old:
             print("  CLAUDE.md의 절: 원본이 " + ("그대로" if self.before.get("section") == self.section else "바뀌었음. 비교해서 고친다"))
+        for name in self.keep:   # 합치지 못한 채 기록되면 다시 나오지 않으므로, 남은 차이를 늘 보인다
+            if self.states[name] == MINE and self.before.get("files", {}).get(name) != digest(self.files[name]):
+                print(f"\n--keep으로 두는 파일에 남은 차이(새 내용의 + 줄이 남아 있으면 합쳐지지 않은 것):\n{self.diff(name)}")
         ask = [p for p, s in self.states.items() if s == ASK]
         for name in ask:
             print("\n" + self.diff(name))

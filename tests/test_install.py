@@ -151,7 +151,8 @@ def test_keep_is_remembered_until_the_next_change(repo, plugin):
     install(repo, skill, plugin=plugin)
     append(repo / name)
     release_new(plugin, skill)
-    assert update(repo, skill, f"--keep={name}", plugin=plugin).returncode == 0
+    out = update(repo, skill, f"--keep={name}", plugin=plugin)
+    assert out.returncode == 0 and "+# 새 버전" in out.stdout   # 합치지 않은 내용을 알린다
     assert update(repo, skill, plugin=plugin).returncode == 0
     assert (repo / name).read_text().endswith("# 내가 고침\n")
     release_new(plugin, skill, "99.1.0")
