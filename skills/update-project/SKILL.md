@@ -11,7 +11,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py"` (아래에
 
 1. **plugin 버전 확인**
    - `${CLAUDE_SKILL_DIR}/../../.claude-plugin/plugin.json`의 버전을 보인다. 지금 세션이 쓰는 버전이다.
-   - 더 새 버전이 있는지는 사용자가 터미널에서 확인한다고 알린다: `claude plugin marketplace update git-workflow-skills` 뒤에 `claude plugin update git-workflow@git-workflow-skills`. 업데이트했으면 세션을 새로 열고 이 skill을 다시 부른다.
+   - 더 새 버전이 있는지는 사용자가 터미널에서 확인한다고 알린다: `claude plugin update git-workflow@git-workflow-skills`. 업데이트했으면 세션을 새로 열고 이 skill을 다시 부른다.
 2. **저장소 확인**
    - 저장소 맨 위인지(`git rev-parse --show-toplevel`) 본다. `git status --short`가 비어 있지 않으면 목록을 보이고 먼저 commit할지 묻는다.
    - 맞출 skill을 찾는다. 설치 기록 `.claude/git-workflow.json`에 있는 것과, 기록이 없어도 파일이 있는 것이다.

@@ -27,7 +27,6 @@ Claude Code에서 git 작업 규칙을 새 프로젝트에 넣는 skill 모음�
 **plugin**: 설치 명령을 한 번 더 실행해도 업데이트되지 않는다("already installed").
 
 ```
-claude plugin marketplace update git-workflow-skills
 claude plugin update git-workflow@git-workflow-skills
 ```
 
