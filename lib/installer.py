@@ -1,18 +1,17 @@
-"""세 install.py가 함께 쓰는 설치와 업데이트. 처음 설치, 실패한 설치의 재시도, 새 버전으로 업데이트가 모두 같은 길을 지난다.
+"""세 install.py가 함께 쓰는 설치, 업데이트, 복구. 요즘의 설치 프로그램처럼 저장소를 plugin의 원본에 맞추고, 그다음 내 설정을 가져온다.
 
-저장소의 `.claude/git-workflow.json`(설치 기록, commit한다)에 skill마다 plugin 버전, 설치 인자,
-파일마다 마지막으로 맞춘 template의 hash와, 그대로 두기로 정한 파일의 hash(kept)를 적는다.
-다시 실행하면 지금 파일, 기록의 hash, 새 template을 비교한다.
-
+파일마다 이렇게 정한다.
   없는 파일                                  -> 쓴다
-  새 template과 같은 파일                    -> 그대로
-  기록과 같은 파일(고친 적 없음)             -> 새 template으로 바꾼다
-  그대로 두기로 정한 뒤 파일도 template도 바뀌지 않음 -> 그대로
-  그 밖에 달라진 파일                        -> 차이를 보이고, 아무 파일도 쓰지 않고 멈춘다
+  원본과 같은 파일                           -> 그대로
+  내 설정으로 등록한 내용과 같은 파일        -> 그대로(새 버전으로 바꿀 때는 원본으로 맞춘 뒤 가져올지 묻는다)
+  그 밖에 원본과 다른 파일                   -> 원본으로 되돌린다. 이전 내용은 따로 저장한다
+  이 plugin이 쓴 적이 없는 파일              -> 사용자의 파일이므로 차이를 보이고 멈춘다
 
-일부러 고친 것과 망가지거나 위변조된 것은 구별할 수 없으므로, 달라진 것은 한 번은 묻는다.
-멈춘 파일은 --overwrite=<파일,...>(새 template으로 바꿈)나 --keep=<파일,...>(지금 파일을 둠)로 정한다.
-settings.json은 이 plugin이 넣는 값만 본다. 값이 다르면 같은 방법으로 정한다.
+위변조인지 사용자에게 묻지 않는다. 사용자도 알 수 없기 때문이다. 일부러 고친 것은 /git-workflow:customize로 등록한 것만 인정한다.
+
+기록은 두 곳에 있다.
+  저장소의 .claude/git-workflow.json   plugin 버전, 설치 인자, 파일의 hash. 팀이 함께 보는 정보이고, 파일을 둘지 정하는 근거로 쓰지 않는다
+  내 컴퓨터의 ~/.claude/git-workflow/  내 설정(고친 내용과 이유), 설치 인자, 되돌리기 전의 파일. 저장소를 바꿔도 닿지 않는다
 """
 import difflib
 import hashlib
@@ -22,12 +21,15 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = ".claude/git-workflow.json"
 SETTINGS = ".claude/settings.json"
-NEW, SAME, UPDATE, MINE, SKIPPED, ASK = "새로 씀", "같음", "업데이트", "직접 고침", "두지 않음", "확인 필요"
+CLAUDE = "CLAUDE.md"
+NEW, SAME, UPDATE, RESTORE, MINE, KEEP, ASK = "새로 씀", "같음", "업데이트", "되돌림", "내 설정", "그대로 둠", "확인 필요"
 
 
 def digest(text):
@@ -78,11 +80,48 @@ def saved(repo, skill):
     return read_json(repo / RECORD).get(skill, {})
 
 
+class Store:
+    """내 컴퓨터에 두는 기록. 저장소는 첫 commit으로 구별해, 폴더를 옮기거나 다시 clone해도 이어진다."""
+
+    def __init__(self, repo):
+        roots = subprocess.run(["git", "rev-list", "--max-parents=0", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.split()
+        if not roots:
+            sys.exit("commit이 하나도 없습니다. README를 먼저 commit한 뒤 다시 실행하세요")
+        home = Path(os.environ.get("GIT_WORKFLOW_HOME") or Path.home() / ".claude/git-workflow")
+        self.folder = home / roots[-1][:16]
+        self.path = self.folder / "settings.json"
+        data = read_json(self.path)
+        self.skills, self.files = data.get("skills", {}), data.get("files", {})
+        self.repo = repo
+
+    def save(self):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.folder.chmod(0o700)
+        write(self.path, dump({"repo": str(self.repo), "skills": self.skills, "files": self.files}))
+
+    def backup(self, names):
+        """되돌리기 전의 파일을 복사하고 그 폴더를 돌려준다. commit하지 않았거나 .gitignore가 무시하는 파일도 남는다."""
+        folder = self.folder / "replaced" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        for name in names:
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(self.repo / name, folder / name)
+        self.folder.chmod(0o700)
+        return folder
+
+
+def known_args(repo, skill):
+    """설치 인자. 내 컴퓨터의 기록이 먼저다. 둘 다 없으면 None."""
+    mine, theirs = Store(repo).skills.get(skill, {}).get("args"), saved(repo, skill).get("args")
+    if mine is not None and theirs is not None and mine != theirs:
+        print(f"{skill}: 저장소에 적힌 설치 인자가 내 컴퓨터의 기록과 달라 내 컴퓨터의 것을 씁니다: {json.dumps(theirs, ensure_ascii=False)} -> {json.dumps(mine, ensure_ascii=False)}")
+    return theirs if mine is None else mine
+
+
 def saved_args(repo, skill):
-    entry = saved(repo, skill)
-    if not entry:
+    args = known_args(repo, skill)
+    if args is None:
         sys.exit(f"{skill}의 설치 기록({RECORD})이 없습니다. --update 대신 처음 설치하는 명령을 인자와 함께 실행하세요")
-    return entry["args"]
+    return args
 
 
 class Settings:
@@ -125,7 +164,7 @@ class Settings:
 
 class Install:
     """files: {저장소 안의 경로: 내용}. merge(settings)는 Settings에 이 skill의 hook과 env를 넣는다.
-    section은 CLAUDE.md에 넣는 절의 원본이다. 바뀌었는지와 CLAUDE.md에 빠진 줄이 있는지만 알린다.
+    section은 CLAUDE.md에 넣는 절의 원본이다. 바뀌었는지와 CLAUDE.md에 빠진 줄을 알리고, 고치는 것은 Claude가 한다.
     filled는 설치할 때 바뀌는 글자를 {{…}}로 적은 절이다. 원본에 {{…}}로 적혀 있으면 주지 않는다."""
 
     def __init__(self, repo, skill, args, files, merge, section, argv, executable=(), filled=None):
@@ -135,49 +174,115 @@ class Install:
         self.version, self.before = plugin_version(), saved(repo, skill)
         if self.before and numbers(self.before["version"]) > numbers(self.version):
             sys.exit(f"이 저장소는 plugin {self.before['version']}으로 맞춰져 있는데 지금 plugin은 {self.version}입니다. "
-                     "plugin을 먼저 업데이트하세요: claude plugin update git-workflow@git-workflow-skills")
+                     "plugin을 먼저 업데이트하세요: claude plugin update git-workflow@git-workflow-skills\n"
+                     f"plugin이 이미 최신이면 저장소의 기록이 잘못된 것입니다. {RECORD}을 지우고 다시 실행하세요")
+        self.store = Store(repo)
+        self.mine = {p: e for p, e in self.store.files.items() if e["skill"] == skill}
+        self.wrote = {*self.before.get("files", {}), *self.store.skills.get(skill, {}).get("files", [])}   # 이 plugin이 쓴 파일
         self.keep, self.overwrite = flag(argv, "keep"), flag(argv, "overwrite")
-        if unknown := [p for p in self.keep + self.overwrite if p not in files and p != SETTINGS]:
+        self.register, self.apply, self.forget = flag(argv, "save"), flag(argv, "apply"), flag(argv, "forget")
+        self.reason = next((a.split("=", 1)[1].strip() for a in argv if a.startswith("--reason=")), "")
+        picked = self.keep + self.overwrite + self.register + self.apply + self.forget
+        if unknown := [p for p in picked if p not in files and p not in (SETTINGS, CLAUDE) and p not in self.mine]:
             sys.exit(f"이 skill이 넣는 파일이 아닙니다: {', '.join(unknown)}")
-        if both := set(self.keep) & set(self.overwrite):
-            sys.exit(f"--keep과 --overwrite에 함께 적혔습니다: {', '.join(sorted(both))}")
-        self.kept = self.before.get("kept", {})
-        self.settings = Settings(read_json(repo / SETTINGS), SETTINGS in self.overwrite)
+        self.settings = Settings(read_json(repo / SETTINGS), bool(self.wrote) or SETTINGS in self.overwrite)
         merge(self.settings)
-        self.differs = digest("\n".join(self.settings.diffs)) if self.settings.diffs and not self.settings.fix else None
         self.states = {p: self.state(p) for p in files}
+        if wrong := [p for p in self.keep if self.states.get(p) != KEEP and p != SETTINGS]:
+            sys.exit("--keep은 이 plugin이 쓴 적이 없는 파일에만 씁니다. 일부러 고친 파일은 /git-workflow:customize로 등록하세요: " + ", ".join(wrong))
 
     def state(self, name):
-        path, new = self.repo / name, digest(self.files[name])
-        record = self.before.get("files", {})
-        if not path.exists():
-            skipped = name in self.keep or name in record and record[name] is None
-            return SKIPPED if skipped and name not in self.overwrite else NEW
-        now = digest(read(path))
+        path, new, entry = self.repo / name, self.files[name], self.mine.get(name)
+        now = read(path) if path.exists() else None
         if now == new:
             return SAME
-        if name in self.overwrite:
-            return UPDATE
-        if name in self.keep or record.get(name) == new and self.kept.get(name) == now:
+        if entry and entry["content"] == now and entry["base"] == new and self.before.get("version") == self.version:
             return MINE
-        return UPDATE if record.get(name) == now else ASK
+        if now is None:
+            return NEW
+        if name in self.wrote:
+            return UPDATE if self.before.get("files", {}).get(name) == digest(now) else RESTORE
+        return UPDATE if name in self.overwrite else KEEP if name in self.keep else ASK
 
-    def diff(self, name):
+    def waiting(self):
+        """등록했지만 지금 파일에 없는 내 설정. 원본으로 맞춘 뒤 가져올지 묻는다."""
+        return [p for p in self.mine if p in self.files and self.states[p] != MINE]
+
+    def custom(self):
+        """내 설정을 등록하거나(--save), 가져오거나(--apply), 지운다(--forget). 그 밖의 파일은 건드리지 않는다. 한 일이 있으면 True."""
+        for name in self.register:
+            self.save_one(name)
+            self.store.save()
+        for name in self.apply:
+            self.apply_one(name)
+            self.store.save()   # 다음 파일에서 멈춰도 가져온 것은 기록에 남는다
+        for name in self.forget:
+            if not self.store.files.pop(self.key(name), None):
+                sys.exit(f"등록한 내 설정이 아닙니다: {name}")
+            self.store.save()
+            print(f"등록을 지움: {name}. 다음 setup-project부터 원본으로 맞춘다")
+        return bool(self.register or self.apply or self.forget)
+
+    def key(self, name):
+        return f"{CLAUDE}#{self.skill}" if name == CLAUDE else name
+
+    def put(self, name, base, content, reason, **more):
+        self.store.files[self.key(name)] = {"skill": self.skill, "reason": reason, "date": datetime.now().strftime("%Y-%m-%d"),
+                                            "version": self.version, "base": base, "content": content, **more}
+
+    def save_one(self, name):
+        if name == SETTINGS:
+            sys.exit(f"{SETTINGS}의 plugin 값은 등록할 수 없습니다. 바뀌면 hook이 돌지 않기 때문입니다. 내 컴퓨터에서만 다르게 쓰려면 .claude/settings.local.json에 적으세요")
+        if not self.reason:
+            sys.exit('고친 이유를 --reason="..."으로 주세요')
+        if self.before.get("version") != self.version:
+            sys.exit("저장소가 지금 plugin 버전이 아닙니다. /git-workflow:setup-project로 먼저 맞추세요")
+        if name == CLAUDE:
+            lines = self.missing_lines(every=True)
+            if not lines:
+                sys.exit(f"{CLAUDE}에 원본에서 빠지거나 달라진 줄이 없습니다")
+            print("다음 줄은 빠지거나 달라도 되는 것으로 등록함:\n" + "\n".join(lines))
+            return self.put(name, "", "", self.reason, lines=lines)
+        if self.states[name] == SAME:
+            sys.exit(f"원본과 같아 등록할 것이 없습니다: {name}")
+        path = self.repo / name
+        print(f"내 설정으로 등록함: {name} ({self.reason})\n" + (self.diff(name, back=True) if path.exists() else "두지 않는 파일"))
+        self.put(name, self.files[name], read(path) if path.exists() else None, self.reason)
+
+    def apply_one(self, name):
+        entry = self.mine.get(name) or sys.exit(f"등록한 내 설정이 아닙니다: {name}")
+        if self.states.get(name) == MINE:
+            return print(f"이미 적용됨: {name}")
+        if self.states.get(name) != SAME or self.before.get("version") != self.version:
+            sys.exit(f"원본으로 먼저 맞춘 뒤 가져옵니다. --apply 없이 실행하세요: {name}")
+        new, path = self.files[name], self.repo / name
+        if entry["content"] is None:
+            path.unlink()
+            print(f"내 설정대로 두지 않음: {name}")
+            return self.put(name, new, None, entry["reason"])
+        merged, conflicts = merge_text(new, entry["base"], entry["content"])
+        if conflicts:
+            sys.exit(f"{name}: 내 설정과 새 버전이 같은 곳을 바꿔 합치지 못했습니다. 아무것도 쓰지 않았습니다.\n{merged}\n"
+                     "둘을 합쳐 파일을 고친 뒤 --save로 다시 등록하세요")
+        if merged == new:
+            del self.store.files[name]
+            return print(f"새 버전에 이미 들어 있어 등록을 지움: {name}")
+        write(path, merged)
+        self.put(name, new, merged, entry["reason"])
+        print(f"내 설정을 가져옴: {name}\n{self.diff(name, back=True)}")
+
+    def diff(self, name, back=False):
+        now, new = (read(self.repo / name), f"지금 {name}"), (self.files[name], f"plugin {self.version}")
+        (a, a_name), (b, b_name) = (new, now) if back else (now, new)
         return "".join(line if line.endswith("\n") else line + "\n" for line in difflib.unified_diff(
-            read(self.repo / name).splitlines(True), self.files[name].splitlines(True), f"지금 {name}", f"plugin {self.version}"))
-
-    def unsaved(self):
-        """--overwrite로 바꿀 파일 중 commit하지 않은 변경이 있는 것. 바꾸면 되찾을 수 없다."""
-        names = [p for p in self.overwrite if self.states.get(p) == UPDATE]
-        return [p for p in names if subprocess.run(["git", "status", "--porcelain", "--ignored", "--", p], cwd=self.repo,
-                                                   capture_output=True, text=True, check=True).stdout.strip()]
+            a.splitlines(True), b.splitlines(True), a_name, b_name))
 
     def report(self):
-        """파일마다 할 일을 보인다. 정해야 할 파일이 있으면 차이를 보이고 멈춘다(종료 코드 1)."""
+        """파일마다 할 일을 보인다. 이 plugin이 쓴 적이 없는 파일과 이름이 겹치면 차이를 보이고 멈춘다(종료 코드 1)."""
         old = self.before.get("version")
         print(f"{self.skill}: " + (f"plugin {old} -> {self.version}" if old else f"plugin {self.version}, 설치 기록 없음"))
         for name, state in self.states.items():
-            print(f"  {state}: {name}")
+            print(f"  {state}: {name}" + (f" ({self.mine[name]['reason']})" if state == MINE else ""))
         left = [p for p in self.before.get("files", {}) if p not in self.files and (self.repo / p).exists()]
         if left:
             print("  이제 넣지 않는 파일(지우지 않음): " + ", ".join(left))
@@ -186,40 +291,47 @@ class Install:
         added, diffs = self.settings.added, self.settings.diffs
         print(f"  settings.json: {', '.join(added) + ' 추가' if added else '더할 것이 없음'}")
         for diff in diffs:
-            print(f"  settings.json의 값이 다름: {diff}" + (" -> 바꿈" if self.settings.fix else ""))
+            print(f"  settings.json의 값이 다름: {diff}" + (" -> 되돌림" if self.settings.fix else ""))
         if old:
             print("  CLAUDE.md의 절: 원본이 " + ("그대로" if self.before.get("section") == digest(self.section) else "바뀌었음. 비교해서 고친다"))
             if missing := self.missing_lines():
-                print(f"  CLAUDE.md의 절: 원본의 줄 {missing}개가 CLAUDE.md에 없음. 비교해서 고친다")
-        for name in self.keep:   # 합치지 못한 채 기록되면 다시 나오지 않으므로, 남은 차이를 늘 보인다
-            if self.states.get(name) == MINE and self.before.get("files", {}).get(name) != digest(self.files[name]):
-                print(f"\n--keep으로 두는 파일에 남은 차이(새 내용의 + 줄이 남아 있으면 합쳐지지 않은 것):\n{self.diff(name)}")
+                print(f"  CLAUDE.md의 절: 원본의 줄 {len(missing)}개가 CLAUDE.md에 없음. 되살린다\n    " + "\n    ".join(missing))
+        for name in self.waiting():
+            entry = self.mine[name]
+            print(f"  가져올지 물을 내 설정: {name} ({entry['date']}, {entry['version']}에서 등록: {entry['reason']})")
+        if legacy := [*self.before.get("kept", {}), *(p for p, h in self.before.get("files", {}).items() if h is None)]:
+            print("  0.24.0 이하에서 그대로 두기로 적힌 파일(이제 customize로 등록해야 유지됨): " + ", ".join(legacy))
+        for name, state in self.states.items():
+            if state in (RESTORE, ASK):
+                print(f"\n{name}:\n{self.diff(name)}")
         ask = [p for p, s in self.states.items() if s == ASK]
-        for name in ask:
-            same = self.before.get("files", {}).get(name) == digest(self.files[name])
-            print(f"\n{name}: " + ("새 버전의 변경은 없고 저장소에서만 바뀌었음" if same else "새 내용도 바뀌었거나 설치 기록이 없음") + f"\n{self.diff(name)}")
-        if self.differs and SETTINGS not in self.keep and self.kept.get(SETTINGS) != self.differs:
+        if diffs and not self.settings.fix and SETTINGS not in self.keep:
             ask.append(SETTINGS)
         if ask:
-            sys.exit("저장소의 내용이 plugin과 달라 정해야 하는 파일이 있습니다. 아무것도 쓰지 않았습니다: " + ", ".join(ask)
-                     + "\n새 내용으로 바꾸려면 --overwrite=<파일,...>, 지금 파일을 두려면(필요한 부분을 합친 뒤) --keep=<파일,...>을 붙입니다")
-        if lost := self.unsaved():
-            sys.exit("commit하지 않은 변경이 있어 바꾸지 않습니다. 먼저 commit하세요: " + ", ".join(lost))
+            sys.exit("이 plugin이 썼다는 기록이 없는 파일과 이름이 겹칩니다. 아무것도 쓰지 않았습니다: " + ", ".join(ask)
+                     + "\nplugin의 것으로 바꾸려면 --overwrite=<파일,...>, 원래 있던 것을 두려면 --keep=<파일,...>을 붙입니다")
 
     def blocked(self):
         """실행 권한이 빠진 파일. git은 권한이 없는 hook을 아무 말 없이 건너뛴다."""
         return [p for p in self.executable if (self.repo / p).exists() and not (self.repo / p).stat().st_mode & stat.S_IXUSR]
 
-    def missing_lines(self):
-        """절의 원본에 있는데 CLAUDE.md에 없는 줄의 수. 설치할 때 채우는 {{…}} 줄은 빼고 센다."""
-        path = self.repo / "CLAUDE.md"
+    def missing_lines(self, every=False):
+        """절의 원본에 있는데 CLAUDE.md에 없는 줄. 설치할 때 채우는 {{…}} 줄과, every가 아니면 등록한 줄은 뺀다."""
+        path = self.repo / CLAUDE
         have = {line.strip() for line in read(path).splitlines()} if path.exists() else set()
-        return sum(1 for line in self.filled.splitlines() if line.strip() and "{{" not in line and line.strip() not in have)
+        if not every:
+            have |= set(self.mine.get(self.key(CLAUDE), {}).get("lines", []))
+        return [x for line in self.filled.splitlines() if (x := line.strip()) and "{{" not in x and x not in have]
 
     def write(self):
         """기록은 마지막에 쓴다. 중간에 멈추면 다시 실행해 남은 파일을 이어서 쓴다."""
+        replaced = [p for p, s in self.states.items() if s in (UPDATE, RESTORE)]
+        if self.settings.fix and self.settings.diffs:
+            replaced.append(SETTINGS)
+        if replaced:
+            print(f"  바꾸기 전의 파일을 저장함: {self.store.backup(replaced)}")
         for name, state in self.states.items():
-            if state in (NEW, UPDATE):
+            if state in (NEW, UPDATE, RESTORE):
                 write(self.repo / name, self.files[name])
             if name in self.executable and (self.repo / name).exists():
                 path = self.repo / name
@@ -228,17 +340,45 @@ class Install:
             write(self.repo / SETTINGS, dump(self.settings.data))
         old = self.before.get("files", {})
         files = {p: h for p, h in old.items() if p not in self.files and (self.repo / p).exists()}
-        files.update({p: None if self.states[p] == SKIPPED else digest(t) for p, t in self.files.items()})
+        files.update({p: digest(text) for p, text in self.files.items()})
         record = read_json(self.repo / RECORD)
         record[self.skill] = {"version": self.version, "args": self.args, "section": digest(self.section), "files": files}
-        kept = {p: digest(read(self.repo / p)) for p, s in self.states.items() if s == MINE}
-        if self.differs:
-            kept[SETTINGS] = self.differs
-        if kept:
-            record[self.skill]["kept"] = kept
         write(self.repo / RECORD, dump(record))
-        print(f"  설치 기록: {RECORD}")
+        for name, state in self.states.items():
+            if state == KEEP:
+                self.put(name, self.files[name], read(self.repo / name), "설치하기 전부터 있던 파일")
+        self.store.skills[self.skill] = {"args": self.args, "files": sorted(files)}
+        self.store.save()
+        print(f"  설치 기록: {RECORD}, 내 컴퓨터의 기록: {self.store.path}")
+
+
+def merge_text(new, base, mine):
+    """새 원본에 내가 고친 것을 합친다. (합친 글, 겹친 곳이 있는지)"""
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = []
+        for label, text in (("new", new), ("base", base), ("mine", mine)):
+            paths.append(Path(tmp, label))
+            paths[-1].write_text(text, encoding="utf-8")
+        out = subprocess.run(["git", "merge-file", "-p", "-L", "새 버전", "-L", "이전 원본", "-L", "내 설정", *map(str, paths)],
+                             capture_output=True, text=True)
+    if out.returncode < 0 or out.returncode > 127:
+        sys.exit(f"합치지 못했습니다: {out.stderr.strip()}")
+    return out.stdout, out.returncode > 0
 
 
 def dump(data):
     return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
+def main():
+    """python3 installer.py <저장소>: 그 저장소에 등록한 내 설정을 보인다."""
+    if len(sys.argv) != 2:
+        sys.exit(main.__doc__)
+    store = Store(Path(sys.argv[1]).resolve())
+    for name, e in store.files.items():
+        print(f"{name}  ({e['skill']}, {e['date']}, plugin {e['version']}): {e['reason']}" + (" [두지 않는 파일]" if e["content"] is None else ""))
+    print(f"{len(store.files)}개. 기록: {store.path}")
+
+
+if __name__ == "__main__":
+    main()

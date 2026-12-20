@@ -24,7 +24,14 @@ def git(repo, *args):
 
 
 @pytest.fixture
-def repo(tmp_path):
+def home(tmp_path, monkeypatch):
+    """내 컴퓨터의 기록을 두는 폴더."""
+    monkeypatch.setenv("GIT_WORKFLOW_HOME", str(tmp_path / "home"))
+    return tmp_path / "home"
+
+
+@pytest.fixture
+def repo(tmp_path, home):
     path = tmp_path / "repo"
     path.mkdir()
     git(path, "init", "-q", "-b", "main")
@@ -124,27 +131,6 @@ def test_untouched_file_is_updated(repo, plugin, skill):
     assert json.loads((repo / RECORD).read_text())[skill]["version"] == "99.0.0"
 
 
-@pytest.mark.parametrize("skill", SKILLS)
-def test_edited_file_is_asked_once_and_again_when_it_changes(repo, skill):
-    """일부러 고친 것인지 위변조인지 알 수 없으므로 한 번 묻고, 두기로 정한 내용만 기억한다."""
-    name = SETUP[skill][1]
-    install(repo, skill)
-    append(repo / name)
-    before = snapshot(repo)
-    out = update(repo, skill)
-    assert out.returncode == 1 and "-# 내가 고침" in out.stdout and snapshot(repo) == before
-    assert update(repo, skill, f"--keep={name}").returncode == 0
-    before = snapshot(repo)
-    out = update(repo, skill)
-    assert out.returncode == 0 and f"직접 고침: {name}" in out.stdout and snapshot(repo) == before
-    append(repo / name, "# 또 바뀜\n")
-    assert update(repo, skill).returncode == 1
-    commit(repo)
-    assert update(repo, skill, f"--overwrite={name}").returncode == 0
-    assert "고침" not in (repo / name).read_text().split("\n")[-2]
-    assert "kept" not in json.loads((repo / RECORD).read_text())[skill]
-
-
 def test_record_changed_with_the_file_does_not_hide_it(repo):
     """파일과 함께 기록의 hash도 바꾸면 이전 버전으로 보고 새 내용으로 되돌린다."""
     skill, name = "setup-module-branches", "guard.sh"
@@ -155,31 +141,6 @@ def test_record_changed_with_the_file_does_not_hide_it(repo):
     record[skill]["files"][name] = hashlib.sha256((repo / name).read_bytes()).hexdigest()
     (repo / RECORD).write_text(json.dumps(record))
     assert update(repo, skill).returncode == 0 and (repo / name).read_text() == good
-
-
-@pytest.mark.parametrize("skill, change, word", [
-    ("setup-release", lambda d: d["hooks"]["PreToolUse"][0].update(matcher="Nothing"), "matcher"),
-    ("setup-release", lambda d: d["env"].update(CLAUDE_CODE_DISABLE_SHIP="0"), "DISABLE_SHIP"),
-    ("setup-release", lambda d: d.update(disableAllHooks=True), "disableAllHooks"),
-    ("setup-commit-rules", lambda d: d["hooks"]["Stop"][0]["hooks"][0].update(timeout=0), "timeout"),
-    ("setup-module-branches", lambda d: d["hooks"]["SessionStart"][0]["hooks"][0].update(type="prompt"), "type"),
-])
-def test_changed_settings_are_asked_and_restored(repo, skill, change, word):
-    path = repo / ".claude/settings.json"
-    install(repo, skill)
-    good = path.read_text()
-    data = json.loads(good)
-    change(data)
-    path.write_text(json.dumps(data))
-    commit(repo)
-    before = snapshot(repo)
-    out = update(repo, skill)
-    assert out.returncode == 1 and word in out.stdout and "settings.json" in out.stderr and snapshot(repo) == before
-    assert update(repo, skill, "--keep=.claude/settings.json").returncode == 0
-    assert update(repo, skill).returncode == 0 and json.loads(path.read_text()) == data   # 두기로 정한 값은 다시 묻지 않는다
-    commit(repo)
-    assert update(repo, skill, "--overwrite=.claude/settings.json").returncode == 0
-    assert json.loads(path.read_text()) == json.loads(good)
 
 
 def test_module_rules_filled_with_a_module_are_not_reported(repo):
@@ -199,68 +160,6 @@ def test_lost_permission_and_claude_lines_are_reported(repo):
     assert "실행 권한을 줌" in out.stdout and "CLAUDE.md에 없음" in out.stdout
     update(repo, skill)
     assert (repo / ".githooks/commit-msg").stat().st_mode & 0o100
-
-
-@pytest.mark.parametrize("skill", SKILLS)
-def test_edited_file_and_new_template_stops_with_diff(repo, plugin, skill):
-    install(repo, skill, plugin=plugin)
-    append(repo / SETUP[skill][1])
-    other = next(n for n in json.loads((repo / RECORD).read_text())[skill]["files"] if n != SETUP[skill][1])
-    (repo / other).unlink()
-    release_new(plugin, skill)
-    before = snapshot(repo)
-    out = update(repo, skill, plugin=plugin)
-    assert out.returncode == 1 and snapshot(repo) == before
-    assert "-# 내가 고침" in out.stdout and "+# 새 버전" in out.stdout
-
-
-def test_keep_is_remembered_until_the_next_change(repo, plugin):
-    skill, name = "setup-release", SETUP["setup-release"][1]
-    install(repo, skill, plugin=plugin)
-    append(repo / name)
-    release_new(plugin, skill)
-    out = update(repo, skill, f"--keep={name}", plugin=plugin)
-    assert out.returncode == 0 and "+# 새 버전" in out.stdout   # 합치지 않은 내용을 알린다
-    assert update(repo, skill, plugin=plugin).returncode == 0
-    assert (repo / name).read_text().endswith("# 내가 고침\n")
-    release_new(plugin, skill, "99.1.0")
-    assert update(repo, skill, plugin=plugin).returncode == 1
-
-
-def test_overwrite_needs_a_commit_first(repo, plugin):
-    skill, name = "setup-release", SETUP["setup-release"][1]
-    install(repo, skill, plugin=plugin)
-    commit(repo)
-    append(repo / name)
-    release_new(plugin, skill)
-    out = update(repo, skill, f"--overwrite={name}", plugin=plugin)
-    assert out.returncode == 1 and (repo / name).read_text().endswith("# 내가 고침\n")
-    commit(repo)
-    assert update(repo, skill, f"--overwrite={name}", plugin=plugin).returncode == 0
-    assert (repo / name).read_text().endswith("# 새 버전\n") and "내가 고침" not in (repo / name).read_text()
-
-
-def test_deleted_file_can_stay_deleted(repo):
-    skill, name = "setup-release", "tests/test_release.py"
-    install(repo, skill)
-    (repo / name).unlink()
-    assert f"새로 씀: {name}" in update(repo, skill, "--dry-run").stdout
-    update(repo, skill, f"--keep={name}")
-    assert update(repo, skill).returncode == 0 and not (repo / name).exists()
-    update(repo, skill, f"--overwrite={name}")
-    assert (repo / name).exists()
-
-
-def test_repo_without_record_stops_only_on_different_files(repo):
-    """설치 기록이 생기기 전 버전으로 설치한 저장소."""
-    skill, name = "setup-release", SETUP["setup-release"][1]
-    install(repo, skill)
-    (repo / RECORD).unlink()
-    assert update(repo, skill).returncode == 1
-    append(repo / name)
-    out = install(repo, skill)
-    assert out.returncode == 1 and out.stderr.count("git_guard.py") == 1 and "test_release.py" not in out.stderr
-    assert install(repo, skill, f"--keep={name}").returncode == 0
 
 
 def test_older_plugin_does_not_downgrade(repo, plugin):
@@ -337,3 +236,206 @@ def test_module_update_works_without_record(repo):
 @pytest.mark.parametrize("flag", ["--keep=없는파일", "--overwrite=없는파일"])
 def test_unknown_file_name_stops(repo, flag):
     assert install(repo, "setup-release", flag).returncode == 1 and not (repo / ".claude").exists()
+
+
+def saved_files(home):
+    """되돌리기 전에 저장한 파일: {이름: 내용}."""
+    return {str(p.relative_to(d)): p.read_text() for d in home.glob("*/replaced/*") for p in d.rglob("*") if p.is_file()}
+
+
+def settings(home):
+    return json.loads(next(home.glob("*/settings.json")).read_text())["files"]
+
+
+def customize(repo, skill, name, text, plugin=ROOT, reason="길이 제한을 늘림"):
+    (repo / name).write_text(text)
+    out = update(repo, skill, f"--save={name}", f"--reason={reason}", plugin=plugin)
+    assert out.returncode == 0, out.stderr
+    return out
+
+
+@pytest.mark.parametrize("committed", [True, False])
+@pytest.mark.parametrize("skill", SKILLS)
+def test_unregistered_change_is_restored_without_asking(repo, home, skill, committed):
+    """위변조인지 사용자에게 묻지 않는다. 원본으로 되돌리고 이전 내용은 저장한다."""
+    name = SETUP[skill][1]
+    install(repo, skill)
+    good = (repo / name).read_text()
+    append(repo / name, "exit 0\n")
+    if committed:
+        commit(repo)
+    before = snapshot(repo)
+    out = update(repo, skill, "--dry-run")
+    assert out.returncode == 0 and f"되돌림: {name}" in out.stdout and "-exit 0" in out.stdout and snapshot(repo) == before
+    assert not saved_files(home)
+    assert update(repo, skill).returncode == 0
+    assert (repo / name).read_text() == good and saved_files(home) == {name: good + "exit 0\n"}
+
+
+@pytest.mark.parametrize("forge", ["hash", "kept", "null", "no file", "no skill", "no record"])
+def test_forged_record_does_not_hide_a_change(repo, forge):
+    """저장소의 기록을 어떻게 꾸며도 원본과 다른 파일은 되돌린다."""
+    skill, name = "setup-module-branches", "guard.sh"
+    install(repo, skill)
+    good = (repo / name).read_text()
+    append(repo / name, "exit 0\n")
+    now = hashlib.sha256((repo / name).read_bytes()).hexdigest()
+    record = json.loads((repo / RECORD).read_text())
+    if forge == "hash":
+        record[skill]["files"][name] = now
+    elif forge == "kept":
+        record[skill]["kept"] = {name: now}
+    elif forge == "null":
+        record[skill]["files"][name] = None
+        (repo / name).unlink()
+    elif forge == "no file":
+        del record[skill]["files"][name]
+    else:
+        record = {}
+    if forge == "no record":
+        (repo / RECORD).unlink()
+    else:
+        (repo / RECORD).write_text(json.dumps(record))
+    out = update(repo, skill)
+    assert out.returncode == 0, out.stderr
+    assert (repo / name).read_text() == good
+
+
+def test_forged_arguments_do_not_turn_rules_off(repo):
+    skill = "setup-release"
+    install(repo, skill)
+    record = json.loads((repo / RECORD).read_text())
+    record[skill]["args"]["keep_ship"] = True
+    (repo / RECORD).write_text(json.dumps(record))
+    data = json.loads((repo / ".claude/settings.json").read_text())
+    del data["env"]
+    (repo / ".claude/settings.json").write_text(json.dumps(data))
+    out = update(repo, skill)
+    assert out.returncode == 0 and "설치 인자가" in out.stdout
+    assert json.loads((repo / ".claude/settings.json").read_text())["env"]["CLAUDE_CODE_DISABLE_SHIP"] == "1"
+    assert json.loads((repo / RECORD).read_text())[skill]["args"]["keep_ship"] is False
+
+
+@pytest.mark.parametrize("skill, change, word", [
+    ("setup-release", lambda d: d["hooks"]["PreToolUse"][0].update(matcher="Nothing"), "matcher"),
+    ("setup-release", lambda d: d["env"].update(CLAUDE_CODE_DISABLE_SHIP="0"), "DISABLE_SHIP"),
+    ("setup-release", lambda d: d.update(disableAllHooks=True), "disableAllHooks"),
+    ("setup-commit-rules", lambda d: d["hooks"]["Stop"][0]["hooks"][0].update(timeout=0), "timeout"),
+    ("setup-module-branches", lambda d: d["hooks"]["SessionStart"][0]["hooks"][0].update(type="prompt"), "type"),
+])
+def test_changed_settings_are_restored(repo, home, skill, change, word):
+    path = repo / ".claude/settings.json"
+    install(repo, skill)
+    good = path.read_text()
+    data = json.loads(good)
+    data["model"] = "x"
+    change(data)
+    path.write_text(json.dumps(data))
+    out = update(repo, skill)
+    assert out.returncode == 0 and word in out.stdout
+    assert json.loads(path.read_text()) == {**json.loads(good), "model": "x"}   # 다른 설정은 남는다
+    assert json.loads(saved_files(home)[".claude/settings.json"]) == data
+
+
+def test_registered_change_stays_until_it_is_touched(repo, home):
+    skill, name = "setup-module-branches", "review.py"
+    install(repo, skill)
+    mine = (repo / name).read_text() + "# 내가 고침\n"
+    assert "+# 내가 고침" in customize(repo, skill, name, mine).stdout
+    before = snapshot(repo)
+    out = update(repo, skill)
+    assert out.returncode == 0 and f"내 설정: {name} (길이 제한을 늘림)" in out.stdout and snapshot(repo) == before
+    append(repo / name, "# 몰래 바꿈\n")
+    out = update(repo, skill)
+    assert f"되돌림: {name}" in out.stdout and f"가져올지 물을 내 설정: {name}" in out.stdout
+    assert "내가 고침" not in (repo / name).read_text()      # 원본으로 먼저 맞추고
+    assert update(repo, skill, f"--apply={name}").returncode == 0
+    assert (repo / name).read_text() == mine                 # 등록한 내용을 가져온다
+
+
+def test_update_restores_first_and_then_merges_my_settings(repo, plugin, home):
+    skill, name = "setup-module-branches", "guard.sh"
+    install(repo, skill, plugin=plugin)
+    first = (repo / name).read_text()
+    head, rest = first.split("\n", 1)
+    customize(repo, skill, name, f"{head}\n# 내가 고침\n{rest}", plugin=plugin)
+    release_new(plugin, skill)
+    out = update(repo, skill, f"--apply={name}", plugin=plugin)
+    assert out.returncode == 1 and "먼저 맞춘 뒤" in out.stderr
+    assert update(repo, skill, plugin=plugin).returncode == 0
+    assert (repo / name).read_text() == first + "# 새 버전\n"
+    assert "가져올지 물을 내 설정" in update(repo, skill, plugin=plugin).stdout   # 답하지 않으면 다음에도 묻는다
+    assert update(repo, skill, f"--apply={name}", plugin=plugin).returncode == 0
+    assert (repo / name).read_text() == f"{head}\n# 내가 고침\n{rest}# 새 버전\n"
+    assert f"내 설정: {name}" in update(repo, skill, plugin=plugin).stdout
+    assert settings(home)[name]["version"] == "99.0.0"
+
+
+def test_conflicting_settings_are_not_written(repo, plugin, home):
+    skill, name = "setup-module-branches", "guard.sh"
+    install(repo, skill, plugin=plugin)
+    customize(repo, skill, name, (repo / name).read_text() + "# 내가 고침\n", plugin=plugin)
+    before = settings(home)
+    release_new(plugin, skill)
+    update(repo, skill, plugin=plugin)
+    new = (repo / name).read_text()
+    out = update(repo, skill, f"--apply={name}", plugin=plugin)
+    assert out.returncode == 1 and "<<<<<<<" in out.stderr and "# 내가 고침" in out.stderr
+    assert (repo / name).read_text() == new and settings(home) == before
+    customize(repo, skill, name, new + "# 내가 고침\n", plugin=plugin)
+    assert f"내 설정: {name}" in update(repo, skill, plugin=plugin).stdout
+
+
+def test_file_i_removed_and_forgotten_settings(repo, home):
+    skill, name = "setup-release", "tests/test_release.py"
+    install(repo, skill)
+    (repo / name).unlink()
+    assert update(repo, skill, f"--save={name}", "--reason=버전 파일이 없음").returncode == 0
+    assert f"내 설정: {name}" in update(repo, skill).stdout and not (repo / name).exists()
+    assert update(repo, skill, f"--forget={name}").returncode == 0 and settings(home) == {}
+    assert update(repo, skill).returncode == 0 and (repo / name).exists()
+
+
+@pytest.mark.parametrize("name, reason, word", [
+    ("guard.sh", "", "--reason"), ("guard.sh", "이유", "원본과 같아"), (".claude/settings.json", "이유", "등록할 수 없습니다"), ("없는파일", "이유", "넣는 파일이 아닙니다")])
+def test_what_cannot_be_registered(repo, home, name, reason, word):
+    install(repo, "setup-module-branches")
+    out = update(repo, "setup-module-branches", f"--save={name}", f"--reason={reason}")
+    assert out.returncode == 1 and word in out.stderr and settings(home) == {}
+
+
+def test_registered_claude_lines_are_not_reported(repo, home):
+    skill = "setup-commit-rules"
+    install(repo, skill)
+    text = (ROOT / f"skills/{skill}/templates/claude_section.md").read_text().splitlines()
+    (repo / "CLAUDE.md").write_text("\n".join(text[:-1]))
+    assert text[-1].strip() in update(repo, skill).stdout
+    assert update(repo, skill, "--save=CLAUDE.md", "--reason=이 저장소에는 필요 없음").returncode == 0
+    assert "CLAUDE.md에 없음" not in update(repo, skill).stdout
+    (repo / "CLAUDE.md").write_text("")
+    out = update(repo, skill).stdout
+    assert "CLAUDE.md에 없음" in out and text[-1].strip() not in out
+
+
+def test_file_from_before_the_plugin_is_asked_at_first_install(repo, home):
+    """plugin이 쓴 적이 없는 파일은 사용자의 것이라 덮지 않는다."""
+    skill, name = "setup-module-branches", "review.py"
+    (repo / name).write_text("print('원래 있던 파일')\n")
+    before = snapshot(repo)
+    out = install(repo, skill)
+    assert out.returncode == 1 and name in out.stderr and snapshot(repo) == before
+    assert install(repo, skill, f"--keep={name}").returncode == 0
+    assert (repo / name).read_text() == "print('원래 있던 파일')\n" and "설치하기 전부터" in settings(home)[name]["reason"]
+    assert f"내 설정: {name}" in update(repo, skill).stdout
+    append(repo / "guard.sh")
+    out = update(repo, skill, "--keep=guard.sh")
+    assert out.returncode == 1 and "customize" in out.stderr    # 되돌릴 파일을 --keep으로 남길 수 없다
+
+
+def test_settings_follow_the_repo_not_the_folder(repo, tmp_path):
+    skill, name = "setup-module-branches", "review.py"
+    install(repo, skill)
+    customize(repo, skill, name, (repo / name).read_text() + "# 내가 고침\n")
+    commit(repo)
+    git(tmp_path, "clone", "-q", str(repo), "again")
+    assert f"내 설정: {name}" in update(tmp_path / "again", skill).stdout

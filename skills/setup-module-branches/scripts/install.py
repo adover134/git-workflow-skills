@@ -1,9 +1,13 @@
-"""setup-module-branches의 파일을 쓰거나 새 버전에 맞춘다. 직접 고친 파일은 묻지 않고 덮지 않는다(lib/installer.py).
+"""setup-module-branches의 파일을 쓰거나 새 버전에 맞춘다. 원본과 다른 파일은 되돌리고, 등록한 내 설정은 남긴다(lib/installer.py).
 
 사용:
   python3 install.py lead   <저장소> <설계 파일.json> [--with-pr] [--dry-run]
   python3 install.py --update <저장소> [--dry-run]        지금 plugin 버전에 맞춘다. 모듈 폴더는 건드리지 않는다
-      lead와 --update에는 [--keep=<파일,...>] [--overwrite=<파일,...>]를 붙일 수 있다
+  처음 설치할 때 이름이 겹치는 파일은 --keep=<파일,...>(원래 것을 둠)이나 --overwrite=<파일,...>(plugin의 것으로)로 정한다
+  python3 install.py --update <저장소 경로>에 아래를 붙이면 그 일만 한다. /git-workflow:customize와 setup-project가 쓴다
+      --save=<파일,...> --reason="<이유>"   지금 파일을 내 설정으로 등록한다(없는 파일이면 두지 않는 것으로)
+      --apply=<파일,...>                    원본으로 맞춘 뒤, 등록한 내 설정을 합쳐 가져온다
+      --forget=<파일,...>                   등록을 지운다
   python3 install.py tree   <설계 파일.json>      만들 폴더 구조를 출력한다
   python3 install.py ruleset [--with-pr] [--with-commit-names] [--approvals=N]   GitHub ruleset JSON을 출력한다(팀이면 N=1)
   python3 install.py codeowners @팀장 [@승인담당자 ...]     .github/CODEOWNERS의 내용(모든 PR을 승인할 사람)
@@ -19,7 +23,7 @@ HERE = Path(__file__).resolve().parents[1] / "templates"
 IGNORE = [".env", ".venv/", "data/", "models/", ".claude/settings.local.json", "__pycache__/", ".pytest_cache/"]
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(HERE / "member"))
-from installer import Install, saved, write  # noqa: E402
+from installer import Install, known_args, saved, write  # noqa: E402
 from skeleton import PY_TEST, module, module_files, problems, read_table, table_section  # noqa: E402
 
 
@@ -138,6 +142,8 @@ def install(repo, spec, with_pr, argv, update):
     job = Install(repo, "setup-module-branches", {"with_pr": with_pr}, common_files(with_pr), merge,
                   text("claude_section.md"), argv, executable=("guard.sh",),
                   filled=claude_section({"name": "{{모듈}}", "path": "{{폴더}}"}))
+    if job.custom():
+        return
     if job.dry and not update:
         print(tree(spec, with_pr) + "\n")
     for name in modules:
@@ -161,9 +167,10 @@ def install(repo, spec, with_pr, argv, update):
 
 def update_modules(repo, argv):
     """설치 기록이 없어도 된다. AI 리뷰를 넣었는지는 파일로, 모듈은 README의 모듈 표로 안다."""
-    if not (repo / "guard.sh").exists() and not saved(repo, "setup-module-branches"):
+    args = known_args(repo, "setup-module-branches")
+    if not (repo / "guard.sh").exists() and args is None:
         die("setup-module-branches를 설치한 적이 없는 저장소입니다")
-    with_pr = saved(repo, "setup-module-branches").get("args", {}).get("with_pr", (repo / ".github/workflows/pr.yml").exists())
+    with_pr = (args or {}).get("with_pr", (repo / ".github/workflows/pr.yml").exists())
     readme = repo / "README.md"
     install(repo, read_table(readme.read_text()) if readme.exists() else None, with_pr, argv, True)
 

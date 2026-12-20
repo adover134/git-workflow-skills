@@ -26,22 +26,20 @@ script: `python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py"` (아래에
      | commit 종류 | `.githooks/commit-msg`의 `KINDS` |
      | commit 이름 검사의 작업 branch | `.github/workflows/commit-names.yml`의 push branch(파일이 없으면 `--no-ci`) |
    - 파일마다 나온 표시를 그대로 보인다. 뜻은 각 skill의 `SKILL.md`에 있는 "이미 있는 파일" 표와 같다.
-   - "확인 필요" 파일은 차이를 읽고, 저장소에서 고친 것이 무엇인지와 새 버전에서 바뀐 것이 무엇인지를 나눠 설명한다. 저장소에서 언제 왜 고쳤는지는 `git log -p -- <파일>`로 본다. 파일마다 어떻게 할지 묻는다.
-     - 새 내용으로 바꾼다: `--overwrite=<파일,...>`. `git log`에 설치한 뒤 고친 commit이 없는 파일(이전 버전 그대로인 파일)은 이쪽을 권한다.
-     - 저장소에서 고친 것을 살린다: 새 내용에서 필요한 부분을 그 파일에 합친 뒤 `--keep=<파일,...> --dry-run`으로 남은 차이를 본다. 새 내용의 `+` 줄이 남지 않았거나 일부러 뺀 것뿐일 때만 `--dry-run` 없이 실행한다. 파일을 고치지 못했으면(수정 거절 등) `--keep`을 쓰지 않고 멈춰 알린다. 쓰면 합친 것으로 기록되어 다시 나오지 않는다.
-     - 새 버전의 변경이 없는데 저장소에서만 바뀐 파일은, 일부러 고친 것이 아니면 망가졌거나 위변조된 것이다. 바뀐 줄이 검사를 끄는지(예: 맨 앞의 `exit 0`, `|| true`) 설명하고, 사용자가 이유를 알지 못하는 변경은 새 내용으로 바꾸기를 권한다.
-     - commit하지 않은 변경이라 `--overwrite`가 멈추면, 버려도 되는지 묻고 `git restore <파일>`로 되돌린 뒤 다시 본다.
-   - `settings.json의 값이 다름`은 hook이 돌지 않게 바뀐 것일 수 있다. 값마다 설명하고 묻는다. plugin의 값으로 바꾸면 `--overwrite=.claude/settings.json`(적힌 값만 바꾸고 나머지는 둔다), 지금 값을 두면 `--keep=.claude/settings.json`.
-   - "직접 고침"과 "두지 않음"은 전에 그대로 두기로 정한 파일이다. 목록을 보이고, 정한 적이 없는 파일이 있으면 `--overwrite=<파일>`로 되돌린다고 알린다.
-   - "새로 씀"으로 나온 파일이 전에 일부러 지운 것이면 `--keep=<파일,...>`로 두지 않는다. `git log --diff-filter=D --oneline -- <파일>`로 지운 적이 있는지 본다.
+   - "되돌림" 파일은 무엇이 바뀌어 있었는지 설명한다. 검사를 끄는 줄(예: 맨 앞의 `exit 0`, `|| true`)이면 그렇다고 말한다. **위변조인지, 둘지를 묻지 않는다.** 사용자도 알 수 없는 질문이다. 원본으로 되돌리고 이전 내용은 저장된다고 알린다.
+   - 사용자가 먼저 "그건 내가 고친 것"이라고 말하면, 되돌린 뒤 `/git-workflow:customize`로 등록하면 된다고 알린다. 저장한 이전 파일에서 가져올 수 있다.
+   - "확인 필요" 파일만 묻는다. 이 plugin이 썼다는 기록이 없어 사용자의 파일일 수 있다. 0.20.0 이하로 설치해 기록이 없는 저장소에서도 나온다.
    - "이제 넣지 않는 파일"은 지울지 묻는다.
-4. **맞추기**: 승인받은 명령을 `--dry-run` 없이 실행한다. 중간에 실패하면 이유를 고치고 같은 명령을 다시 실행한다.
-5. **CLAUDE.md** ✋: "원본이 바뀌었음"이나 "CLAUDE.md에 없음"으로 나왔거나 설치 기록이 없던 skill은 `${CLAUDE_SKILL_DIR}/../<skill>/templates/claude_section.md`와 `CLAUDE.md`의 절을 비교한다. 절이 없거나 달라져야 하면 diff를 보이고 승인을 받은 뒤 고친다. 사용자가 더한 규칙은 남긴다.
+4. **최신 버전으로 맞추기**: 승인받은 명령을 `--dry-run` 없이 실행한다. 이전 내용을 저장한 폴더가 나오면 그대로 보인다. 중간에 실패하면 이유를 고치고 같은 명령을 다시 실행한다.
+   **내 설정 가져오기** ✋: 맞춘 뒤 "가져올지 물을 내 설정"으로 나온 파일이 있으면, 파일마다 등록한 이유와 날짜를 보이고 지금도 쓸지 묻는다. 사용자가 전에 직접 등록한 것이라 답할 수 있는 질문이다. 답을 받지 못하면 그대로 둔다. 등록은 남아 있어 다음에 다시 묻는다.
+   - 쓴다: `<skill>/install.py --update . --apply=<파일,...>`. 새 원본에 내가 고친 것만 합친다. 같은 곳이 바뀌어 합치지 못하면 아무것도 쓰지 않고 겹친 곳을 보인다. 둘을 합친 내용을 보여 승인받고, 파일을 고친 뒤 `--save=<파일> --reason="<이유>"`로 다시 등록한다.
+   - 이제 쓰지 않는다: `--forget=<파일,...>`.
+5. **CLAUDE.md** ✋: "CLAUDE.md에 없음"으로 나온 줄은 되살리는 것이 기본이다. 사용자가 일부러 뺐다고 말하면 `--save=CLAUDE.md`로 등록한다. "원본이 바뀌었음"으로 나왔거나 설치 기록이 없던 skill은 `${CLAUDE_SKILL_DIR}/../<skill>/templates/claude_section.md`와 `CLAUDE.md`의 절을 비교한다. 절이 없거나 달라져야 하면 diff를 보이고 승인을 받은 뒤 고친다. 사용자가 더한 규칙은 남긴다.
 6. **test**: `python3 -m pytest tests -q`. 실패하면 멈추고 보고한다.
 7. **clone과 GitHub의 설정** ✋: 파일이 아니라서 4단계가 맞추지 못한다. 빠졌거나 다른 것만 보이고, 하나씩 승인을 받는다.
    - `.githooks/commit-msg`가 있는데 `git config core.hooksPath`가 비어 있고 `.git/module`도 없으면 이름 검사가 꺼진 것이다. `git config core.hooksPath .githooks`를 권한다.
    - `.git/module`이 있으면 `python3 .claude/module/setup.py refresh`로 `.git/hooks/`의 push 전 검사와 이름 검사, 다른 모듈 수정 금지를 main에 맞춘다.
-   - 모듈 저장소이고 원격이 GitHub이면 `gh api repos/<owner>/<repo>/rulesets`와 ruleset마다의 내용을 `setup-module-branches/install.py`의 `ruleset`, `ruleset-approvers`, `ruleset-backup` 출력과 비교한다. 없는 것, `enforcement`가 `active`가 아닌 것, 빠진 규칙이나 필수 검사, 더해진 예외(`bypass_actors`)를 본다. 고칠 때는 새로 만들지 않고 `gh api -X PUT repos/<owner>/<repo>/rulesets/<id> --input -`로 바꾼다. 승인 방식은 지금 설정을 그대로 둔다.
+   - 모듈 저장소이고 원격이 GitHub이면 `gh api repos/<owner>/<repo>/rulesets`와 ruleset마다의 내용을 `setup-module-branches/install.py`의 `ruleset`, `ruleset-approvers`, `ruleset-backup` 출력과 비교한다. 없는 것, `enforcement`가 `active`가 아닌 것, 빠진 규칙이나 필수 검사, 더해진 예외(`bypass_actors`)를 본다. 고칠 때는 새로 만들지 않고 `gh api -X PUT repos/<owner>/<repo>/rulesets/<id> --input -`로 바꾼다. 원본대로 되살리는 것이 기본이고, 위변조인지 묻지 않는다. `.github/CODEOWNERS`가 있으면 `승인 담당자 승인`도 켜져 있어야 한다.
 8. **commit** ✋: 바뀐 파일이 있으면 이름으로 지정해 이 저장소의 commit 규칙에 따라 commit한다(예: `[설정] git-workflow 0.22.0에 맞춤`). `.claude/git-workflow.json`도 넣는다. push와 PR은 사용자가 정한다.
 9. **알릴 것**: `setup-project`의 9단계에서 함께 보고한다.
    - hook은 새 세션부터 적용된다.

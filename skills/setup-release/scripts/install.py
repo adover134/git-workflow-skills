@@ -1,10 +1,14 @@
-"""setup-release의 파일을 대상 저장소에 쓰거나 새 버전에 맞춘다. 직접 고친 파일은 묻지 않고 덮지 않는다(lib/installer.py).
+"""setup-release의 파일을 대상 저장소에 쓰거나 새 버전에 맞춘다. 원본과 다른 파일은 되돌리고, 등록한 내 설정은 남긴다(lib/installer.py).
 
 사용:
   python3 install.py <저장소 경로> <작업 branch> <release prefix> <준비 단계 문장>
       [--version-files=<파일,파일>] [--no-changelog] [--keep-ship] [--dry-run]
   python3 install.py --update <저장소 경로> [--dry-run]    설치할 때의 인자로 지금 plugin 버전에 맞춘다
-  둘 다 [--keep=<파일,...>] [--overwrite=<파일,...>]
+  처음 설치할 때 이름이 겹치는 파일은 --keep=<파일,...>(원래 것을 둠)이나 --overwrite=<파일,...>(plugin의 것으로)로 정한다
+  python3 install.py --update <저장소 경로>에 아래를 붙이면 그 일만 한다. /git-workflow:customize와 setup-project가 쓴다
+      --save=<파일,...> --reason="<이유>"   지금 파일을 내 설정으로 등록한다(없는 파일이면 두지 않는 것으로)
+      --apply=<파일,...>                    원본으로 맞춘 뒤, 등록한 내 설정을 합쳐 가져온다
+      --forget=<파일,...>                   등록을 지운다
 
 내장 명령 `/ship`과 `/steward`는 push 질문 hook을 거치지 않으므로 settings.json의 env로 끈다.
 --keep-ship을 주면 끄지 않는다.
@@ -90,6 +94,8 @@ def main():
         sys.exit(f"버전이 적힌 자리를 찾지 못한 파일: {', '.join(missing)}")
     files = plan(a["work"], a["prefix"], a["prep"], a["version_files"], a["changelog"])
     job = Install(repo, "setup-release", a, files, merge(a["keep_ship"]), (HERE / "claude_section.md").read_text(), argv)
+    if job.custom():
+        return
     print("버전이 적힌 파일: " + (", ".join(f"{f} {v}" + (" (맞춤)" if f in a["version_files"] else "") for f, v in found.items()) or "없음"))
     job.report()
     if not job.dry:
