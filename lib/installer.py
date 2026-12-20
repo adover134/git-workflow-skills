@@ -70,7 +70,7 @@ class Store:
     """내 컴퓨터에 두는 저장소별 기록."""
 
     def __init__(self, repo):
-        # 첫 commit으로 구별해, 폴더를 옮기거나 다시 clone해도 이어진다
+        # 각 저장소 별 첫 commit의 hash를 기록 폴더의 이름으로 쓴다. 저장소의 폴더를 옮기거나 다시 clone해도 같은 기록을 찾을 수 있다.
         roots = subprocess.run(["git", "rev-list", "--max-parents=0", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.split()
         if not roots:
             sys.exit("commit이 하나도 없습니다. README를 먼저 commit한 뒤 다시 실행하세요")
