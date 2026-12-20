@@ -16,11 +16,10 @@ Claude Code에서 git 작업 규칙을 새 프로젝트에 넣는 skill 모음�
 
 | skill | 하는 일 |
 |---|---|
-| `/git-workflow:setup-project [모듈,...]` | 팀장이 새 프로젝트 저장소를 처음 만들 때 쓴다. 시작 commit(`README.md`, `.gitignore`, tag `v0.0.0`) 뒤에 `setup-release`, `setup-commit-rules`, `setup-module-branches`(팀장)를 차례로 실행하고 원격에 올린다 |
+| `/git-workflow:setup-project [모듈,...]` | **처음 설치와 업데이트를 모두 한다.** 저장소를 보고 어느 쪽인지 스스로 정한다. 새 저장소: 시작 commit(`README.md`, `.gitignore`, tag `v0.0.0`) 뒤에 `setup-release`, `setup-commit-rules`, `setup-module-branches`(팀장)를 차례로 실행하고 원격에 올린다. 이미 설정한 저장소: 지금 plugin 버전에 맞추고(저장소에서 고친 적 없는 파일만 바꾸고, 고친 파일은 차이를 보이고 묻는다), 설치하다 멈춘 단계를 이어서 하고, 넣지 않은 skill은 넣을지 묻는다 |
 | `/git-workflow:setup-release [작업 branch] [release prefix]` | 버전 확정 규칙을 넣는다: push, tag 등을 실행 전에 묻고 변경을 버리는 명령(`reset --hard`, `clean -f`, `restore .`, `stash drop` 등) 전에는 복구 지점을 저장하는 hook(`git_guard.py`)과 그 test, 그 hook을 거치지 않는 내장 명령 `/ship`과 `/steward` 끄기(선택), 사용자만 부르는 `/release-version` skill(버전이 적힌 파일을 맞추고 commit 이름으로 CHANGELOG 초안을 쓰는 `release.py` 포함), CLAUDE.md의 "버전과 branch" 절, 프로젝트 시작(README를 처음 만든 commit)의 tag `v0.0.0` |
 | `/git-workflow:setup-commit-rules [종류,종류,...]` | commit 규칙을 넣는다: 세부 작업마다 commit하고 push는 명령할 때만 하는 CLAUDE.md 절, `[종류] 내용` 이름 검사(`commit-msg`, GitHub Actions)와 commit 누락 알림 hook, 그 test. `setup-release`를 먼저 한다 |
 | `/git-workflow:setup-module-branches` | 모듈 폴더를 나눠 맡는 저장소. 처음에 팀장인지 팀원인지 묻는다. 팀장: 모듈을 정하고 프로젝트 구조(모듈 폴더, `.gitkeep`, `.gitignore`, README)를 만들어 원격에 올림, 모듈 경계 검사(`guard.sh`), 모듈마다 따로 도는 test(모듈마다 명령을 정함. pytest, npm test 등), 선택: AI 리뷰, 승인 담당자나 팀장의 승인(CODEOWNERS), GitHub main 보호. 팀원은 이 plugin이 필요 없다: clone하면 함께 오는 `/module-setup`으로 맡을 모듈의 담당을 적는 PR을 만들고, merge되면 내 모듈 branch, push 전 검사, 다른 모듈 수정 금지를 설정한다. 모듈 안에 하위 모듈을 둘 수 있다(예: React 진입점 `web/` 안의 페이지 `web/src/pages/page1/`). 나중에 모듈이 늘면 누구나 `/module-setup add <모듈>`로 추가 PR을 만들고, 기존 팀원의 설정은 세션을 열 때 main에 맞춰진다 |
-| `/git-workflow:update-project` | 이미 설정한 저장소를 지금 plugin 버전에 맞춘다. 설치하다 실패한 저장소의 빠진 파일도 채운다. 저장소에서 고친 적 없는 파일만 바꾸고, 고친 파일은 차이를 보이고 묻는다 |
 
 ## 업데이트와 다시 설치
 
@@ -37,8 +36,8 @@ claude plugin uninstall git-workflow@git-workflow-skills
 claude plugin install git-workflow@git-workflow-skills
 ```
 
-**이미 설정한 저장소**: plugin을 업데이트해도 저장소에 넣은 파일은 그대로다. 그 저장소에서 `/git-workflow:update-project`를 부른다.
+**이미 설정한 저장소**: plugin을 업데이트해도 저장소에 넣은 파일은 그대로다. 그 저장소에서 `/git-workflow:setup-project`를 부른다.
 
-**설치하다 실패한 저장소**: 같은 skill을 다시 부르면 남은 파일을 이어서 쓴다.
+**설치하다 실패한 저장소**: 부른 skill을 다시 부르면 남은 파일을 이어서 쓴다.
 
 code를 리뷰하거나 고치려면 [코드 리뷰 매뉴얼](docs/코드_리뷰_매뉴얼.md)을 본다.
