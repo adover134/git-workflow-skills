@@ -112,8 +112,8 @@ def put(path, body, overwrite=False):
 
 
 def install_hook(overwrite=False):
-    """push 전 검사와 .githooks/의 hook을 .git/hooks에 복사한다."""
-    # core.hooksPath=.githooks는 sparse checkout이나 .githooks가 없는 branch에서 아무 말 없이 hook을 건너뛰므로 끈다
+    """push 전 검사와 .githooks/의 hook을 .git/hooks에 복사하고 core.hooksPath를 끈다."""
+    # core.hooksPath=.githooks는 sparse checkout이나 .githooks가 없는 branch에서 아무 말 없이 hook을 건너뛴다
     hp = hooks_path()
     if hp not in ("", ".githooks"):
         sys.exit(f"core.hooksPath가 {hp}라 .git/hooks의 hook이 돌지 않습니다. 팀장과 정합니다")
