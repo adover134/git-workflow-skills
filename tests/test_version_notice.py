@@ -55,7 +55,7 @@ def test_another_computer_needs_a_copy_of_my_record(repo, home, tmp_path, monkey
     another = tmp_path / "another"
     monkeypatch.setenv("GIT_WORKFLOW_HOME", str(another))
     out = update(repo, SKILL, "--dry-run").stdout
-    assert "이 컴퓨터에는" in out and f"되돌림: {name}" in out
+    assert "이 컴퓨터에는" in out and f"되돌림: {name}" in out and str(another / next(home.iterdir()).name) in out
     shutil.copytree(home, another)
     out = update(repo, SKILL, "--dry-run").stdout
     assert "이 컴퓨터에는" not in out and f"내 설정: {name}" in out

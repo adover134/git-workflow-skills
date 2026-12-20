@@ -268,7 +268,7 @@ def test_unregistered_change_is_restored_without_asking(repo, home, skill, commi
     out = update(repo, skill, "--dry-run")
     assert out.returncode == 0 and f"되돌림: {name}" in out.stdout and "-exit 0" in out.stdout and snapshot(repo) == before
     assert not saved_files(home)
-    assert update(repo, skill).returncode == 0
+    assert "customize로 등록한다" in update(repo, skill).stdout
     assert (repo / name).read_text() == good and saved_files(home) == {name: good + "exit 0\n"}
 
 

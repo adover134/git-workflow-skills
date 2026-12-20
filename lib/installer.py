@@ -282,7 +282,8 @@ class Install:
         old = self.before.get("version")
         print(f"{self.skill}: " + (f"plugin {old} -> {self.version}" if old else f"plugin {self.version}, 설치 기록 없음"))
         if old and self.skill not in self.store.skills:
-            print("  이 컴퓨터에는 이 저장소의 기록이 없음. 다른 컴퓨터에서 등록한 내 설정이 있으면 여기서는 보이지 않고, 그 파일은 원본으로 맞춰진다")
+            print("  이 컴퓨터에는 이 저장소의 기록이 없음. 다른 컴퓨터에서 등록한 내 설정이 있으면 여기서는 보이지 않고, 그 파일은 원본으로 맞춰진다. "
+                  f"이어서 쓰려면 그 컴퓨터의 같은 폴더를 여기로 복사한다: {self.store.folder}")
         for name, state in self.states.items():
             print(f"  {state}: {name}" + (f" ({self.mine[name]['reason']})" if state == MINE else ""))
         left = [p for p in self.before.get("files", {}) if p not in self.files and (self.repo / p).exists()]
@@ -332,6 +333,8 @@ class Install:
             replaced.append(SETTINGS)
         if replaced:
             print(f"  바꾸기 전의 파일을 저장함: {self.store.backup(replaced)}")
+            if RESTORE in self.states.values():
+                print("  되돌린 것 중에 일부러 고친 파일이 있으면 여기서 가져와 /git-workflow:customize로 등록한다")
         for name, state in self.states.items():
             if state in (NEW, UPDATE, RESTORE):
                 write(self.repo / name, self.files[name])
