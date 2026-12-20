@@ -96,10 +96,13 @@ if [ $# -eq 3 ]; then check "$@"; echo "guard 통과"; exit 0; fi
 
 git fetch -q origin main </dev/null || stop "main을 확인하지 못했습니다"
 main=$(git rev-parse FETCH_HEAD)
-while read -r _ commit ref _; do
+while read -r _ commit ref remote; do
   [ "$ref" != refs/heads/main ] || stop "main에 직접 push할 수 없습니다. PR을 만드세요"
   [[ $ref != refs/heads/backup/* ]] || stop "backup/ branch는 GitHub의 backup workflow만 옮깁니다"
   [[ $ref == refs/heads/* ]] || continue     # tag는 검사하지 않음
+  if [[ $ref =~ ^refs/heads/(.+_)?release_v[0-9]+\.[0-9]+\.[0-9]+$ && ! $remote =~ ^0+$ ]]; then   # 원격에 이미 있다
+    stop "release branch는 만든 뒤에 바꾸거나 지울 수 없습니다: ${ref#refs/heads/}. 고칠 것은 모듈 branch에서 고치고 새 버전을 만드세요"
+  fi
   [[ ! $commit =~ ^0+$ ]] || continue        # 내 branch 삭제는 허용
   check "$main" "$commit" "${ref#refs/heads/}"
 done

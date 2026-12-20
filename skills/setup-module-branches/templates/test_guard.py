@@ -529,3 +529,18 @@ def test_hook_allows_tag_and_branch_delete(repo):
     lines = (f"refs/tags/v1 {head} refs/tags/v1 0\n"
              f"(delete) {zero} refs/heads/A {head}\n")
     assert pre_push(repo, lines).returncode == 0
+
+
+@pytest.mark.parametrize("name", ["A_release_v1.0.0", "release_v1.0.0"])
+def test_hook_freezes_release_branches(repo, name):
+    old = git(repo, "rev-parse", "HEAD").stdout.strip()
+    (repo / "A" / "code.py").write_text("# 다음\n")
+    commit_all(repo, "다음 commit")
+    new = git(repo, "rev-parse", "HEAD").stdout.strip()
+    zero = "0" * 40
+    ref = f"refs/heads/{name}"
+    assert pre_push(repo, f"{ref} {new} {ref} {zero}\n").returncode == 0   # 처음 만들 때
+    for line in (f"{ref} {new} {ref} {old}\n", f"(delete) {zero} {ref} {old}\n"):
+        result = pre_push(repo, line)
+        assert result.returncode == 1
+        assert "release branch는" in result.stderr

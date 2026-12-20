@@ -40,7 +40,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py"` (아래에
 7. **clone과 GitHub의 설정** ✋: 파일이 아니라서 4단계가 맞추지 못한다. 빠졌거나 다른 것만 보이고, 하나씩 승인을 받는다.
    - `.githooks/commit-msg`가 있는데 `git config core.hooksPath`가 비어 있고 `.git/module`도 없으면 이름 검사가 꺼진 것이다. `git config core.hooksPath .githooks`를 권한다.
    - `.git/module`이 있으면 `python3 .claude/module/setup.py refresh`로 `.git/hooks/`의 push 전 검사와 이름 검사, 다른 모듈 수정 금지를 main에 맞춘다.
-   - 모듈 저장소이고 원격이 GitHub이면 `gh api repos/<owner>/<repo>/rulesets`와 ruleset마다의 내용을 `setup-module-branches/install.py`의 `ruleset`, `ruleset-approvers`, `ruleset-backup`, `ruleset-release` 출력과 비교한다. 없는 것, `enforcement`가 `active`가 아닌 것, 빠진 규칙이나 필수 검사, 더해진 예외(`bypass_actors`)를 본다. `delete_branch_on_merge`가 켜져 있으면 끌지 묻는다(모듈 branch를 계속 쓴다). 고칠 때는 새로 만들지 않고 `gh api -X PUT repos/<owner>/<repo>/rulesets/<id> --input -`로 바꾼다. 원본대로 되살리는 것이 기본이고, 위변조인지 묻지 않는다. `.github/CODEOWNERS`가 있으면 `승인 담당자 승인`도 켜져 있어야 한다.
+   - 모듈 저장소이고 원격이 GitHub이면 `gh api repos/<owner>/<repo>/rulesets`와 ruleset마다의 내용을 `setup-module-branches/install.py`의 `ruleset`, `ruleset-approvers`, `ruleset-backup`, `ruleset-release`, `ruleset-release-frozen` 출력과 비교한다. 없는 것, `enforcement`가 `active`가 아닌 것, 빠진 규칙이나 필수 검사, 더해진 예외(`bypass_actors`)를 본다. `delete_branch_on_merge`가 켜져 있으면 끌지 묻는다(모듈 branch를 계속 쓴다). 고칠 때는 새로 만들지 않고 `gh api -X PUT repos/<owner>/<repo>/rulesets/<id> --input -`로 바꾼다. 원본대로 되살리는 것이 기본이고, 위변조인지 묻지 않는다. `.github/CODEOWNERS`가 있으면 `승인 담당자 승인`도 켜져 있어야 한다.
 8. **commit** ✋: 바뀐 파일이 있으면 이름으로 지정해 이 저장소의 commit 규칙에 따라 commit한다(예: `[설정] git-workflow 0.22.0에 맞춤`). `.claude/git-workflow.json`도 넣는다. push와 PR은 사용자가 정한다.
 9. **알릴 것**: `setup-project`의 9단계에서 함께 보고한다.
    - hook은 새 세션부터 적용된다.

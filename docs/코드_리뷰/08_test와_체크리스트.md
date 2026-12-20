@@ -6,7 +6,7 @@
 
 test는 두 묶음이다. 둘 다 plugin 저장소의 맨 위에서 시작한다.
 
-**설치 프로그램의 test**(88개, 약 17초)
+**설치 프로그램의 test**(89개, 약 17초)
 
 ```bash
 python3 -m pytest tests -q
@@ -14,7 +14,7 @@ python3 -m pytest tests -q
 
 처음 설치, 실패한 설치의 재시도, 업데이트, 망가진 파일의 복구, 등록한 내 설정의 유지, 버전이 다를 때의 알림을 본다. 이전 버전에서 올리는 상황은 plugin을 임시 폴더에 복사하고 template을 바꿔서 만든다.
 
-**저장소에 복사되는 파일의 test**(234개, 약 13초)
+**저장소에 복사되는 파일의 test**(236개, 약 13초)
 
 `templates/` 안에서 바로 돌리면 파일 위치가 달라 실패한다. 아래는 임시 저장소에 모두 설치하고 test를 돌린다.
 
@@ -33,13 +33,13 @@ python3 -m pytest tests -q
 | test 파일 | 개수 | 지키는 것 |
 |---|---|---|
 | `test_git_guard.py` | 104 | 물어야 할 명령과 묻지 않아야 할 명령, 복구 지점 |
-| `test_guard.py` | 62 | 막아야 할 변경과 통과해야 할 변경 |
+| `test_guard.py` | 64 | 막아야 할 변경과 통과해야 할 변경 |
 | `test_commit_msg.py` | 20 | 맞는 이름과 틀린 이름 |
 | `test_commit_reminder.py` | 15 | 알릴 때와 조용할 때, 누가 고쳤는지 |
 | `test_module_table.py` | 15 | `guard.sh`와 `skeleton.py`가 표를 같게 읽음 |
 | `test_release.py` | 13 | 버전 자리 찾기, CHANGELOG |
 | `test_review.py` | 5 | AI에 보낼 파일 고르기 |
-| 합계 | 234 | |
+| 합계 | 236 | |
 
 **자동 test가 일부만 있는 부분**: `setup.py`는 `branch`와 `add`만, ruleset JSON은 merge 방법과 release 보호만 시험한다(`tests/test_module_setup.py`).
 

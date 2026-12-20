@@ -24,7 +24,7 @@ argument-hint: "[<모듈>] <버전>"
 
 ## 모듈 저장소
 
-버전은 `A.B.C`로 적는다. 인자가 둘이면 모듈의 버전, 하나면 main의 버전이다. 어느 쪽도 새 commit이나 PR을 만들지 않고, 지금 commit에서 release branch 하나를 만든다. branch 이름에 버전이 있으므로 tag는 붙이지 않는다.
+버전은 `A.B.C`로 적는다. 인자가 둘이면 모듈의 버전, 하나면 main의 버전이다. 어느 쪽도 새 commit이나 PR을 만들지 않고, 지금 commit에서 release branch 하나를 만든다. branch 이름에 버전이 있으므로 tag는 붙이지 않는다. 만든 release branch는 바꾸거나 지울 수 없으므로, 고칠 것이 나오면 모듈 branch(또는 main)에서 고치고 새 버전을 만든다.
 
 | | `/release-version core 1.0.0` | `/release-version 1.0.0` |
 |---|---|---|

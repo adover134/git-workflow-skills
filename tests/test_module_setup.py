@@ -157,6 +157,9 @@ def test_release_branches_can_be_pushed(repo):
     save(repo, "core/a.py", "x = 1\n")
     run(repo, "git", "branch", "core_release_v1.0.0")
     run(repo, "git", "push", "-q", "origin", "core_release_v1.0.0")
+    save(repo, "core/a.py", "x = 2\n")
+    moved = run(repo, "git", "push", "origin", "HEAD:core_release_v1.0.0", check=False)
+    assert "release branch는" in moved.stderr
     run(repo, "git", "branch", "release_v1.0.0", "origin/main")
     run(repo, "git", "push", "-q", "origin", "release_v1.0.0")
     run(repo, "git", "branch", "release_v1.0.1", "core")   # main에 없는 commit
@@ -168,3 +171,10 @@ def test_only_the_admin_creates_main_releases(tmp_path):
     assert rules["conditions"]["ref_name"]["include"] == ["refs/heads/release_*"]
     assert {"type": "creation"} in rules["rules"]
     assert [a["actor_id"] for a in rules["bypass_actors"]] == [5]
+
+
+def test_nobody_changes_a_release_branch(tmp_path):
+    rules = json.loads(run(tmp_path, sys.executable, str(INSTALL), "ruleset-release-frozen").stdout)
+    assert rules["bypass_actors"] == []
+    assert {"type": "update"} in rules["rules"]
+    assert {"type": "creation"} not in rules["rules"]

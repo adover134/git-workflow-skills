@@ -13,6 +13,7 @@ USAGE = """사용:
   python3 install.py ruleset-approvers
   python3 install.py ruleset-backup
   python3 install.py ruleset-release
+  python3 install.py ruleset-release-frozen
   python3 install.py codeowners @팀장 [@승인담당자 ...]
 처음 설치할 때 이름이 겹치는 파일: --keep=<파일,...> 또는 --overwrite=<파일,...>
 내 설정(--update와 함께): --save=<파일,...> --reason="<이유>" | --apply=<파일,...> | --forget=<파일,...>
@@ -243,7 +244,20 @@ def release_ruleset():
         "enforcement": "active",
         "conditions": {"ref_name": {"include": ["refs/heads/release_*"], "exclude": []}},
         "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}],   # 5 = admin
-        "rules": [{"type": "creation"}, {"type": "update"}],
+        "rules": [{"type": "creation"}],
+    }, ensure_ascii=False, indent=2)
+
+
+def frozen_ruleset():
+    """만든 release branch를 누구도 바꾸거나 지우지 못하게 하는 ruleset JSON을 반환한다."""
+    # 안정 버전으로 되돌릴 때의 기준이라 관리자에게도 예외를 주지 않는다
+    return json.dumps({
+        "name": "release 고정",
+        "target": "branch",
+        "enforcement": "active",
+        "conditions": {"ref_name": {"include": ["refs/heads/release_v*", "refs/heads/*_release_v*"], "exclude": []}},
+        "bypass_actors": [],
+        "rules": [{"type": "update"}, {"type": "deletion"}, {"type": "non_fast_forward"}],
     }, ensure_ascii=False, indent=2)
 
 
@@ -262,6 +276,8 @@ def main():
         return print(backup_ruleset())
     if args == ["ruleset-release"]:
         return print(release_ruleset())
+    if args == ["ruleset-release-frozen"]:
+        return print(frozen_ruleset())
     if args[:1] == ["tree"] and len(args) == 2:
         return print(tree(load_spec(args[1]), with_pr))
     update = "--update" in argv and len(args) == 1
