@@ -162,6 +162,13 @@ def test_lost_permission_and_claude_lines_are_reported(repo):
     assert (repo / ".githooks/commit-msg").stat().st_mode & 0o100
 
 
+def test_kept_ship_expects_its_own_claude_line(repo):
+    """/ship을 켜 둔 저장소에 "껐다"는 줄이 빠졌다고 하지 않는다."""
+    assert install(repo, "setup-release", "--keep-ship").returncode == 0
+    out = update(repo, "setup-release").stdout
+    assert "확인 없이 commit하고 push할 수 있다" in out and "에서 껐다" not in out
+
+
 def test_older_plugin_does_not_downgrade(repo, plugin):
     release_new(plugin, "setup-release")
     install(repo, "setup-release", plugin=plugin)

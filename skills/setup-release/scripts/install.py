@@ -27,6 +27,7 @@ from installer import Install, flag, saved_args  # noqa: E402
 HERE = Path(__file__).resolve().parents[1] / "templates"
 HOOK_CMD = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/git_guard.py"'
 SHIP_OFF = "CLAUDE_CODE_DISABLE_SHIP"
+SHIP_KEPT_LINE = "- 내장 명령 `/ship`과 `/steward`는 위의 확인 없이 commit하고 push할 수 있다."   # --keep-ship일 때 CLAUDE.md의 줄
 VERSION_NAMES = ("package.json", "plugin.json", "pyproject.toml", "Cargo.toml", "__init__.py", "VERSION", "version.txt")
 
 
@@ -69,6 +70,11 @@ def plan(work, prefix, prep, version_files, changelog):
     }
 
 
+def section_for(section, keep_ship):
+    """이 저장소의 CLAUDE.md에 있어야 하는 절. /ship을 켜 두면 껐다는 줄을 바꾼다."""
+    return "\n".join(SHIP_KEPT_LINE if keep_ship and SHIP_OFF in line else line for line in section.splitlines())
+
+
 def merge(keep_ship):
     def into(settings):
         settings.hook("PreToolUse", HOOK_CMD, matcher="Bash")
@@ -93,7 +99,8 @@ def main():
     if missing := [f for f in a["version_files"] if f not in found]:
         sys.exit(f"버전이 적힌 자리를 찾지 못한 파일: {', '.join(missing)}")
     files = plan(a["work"], a["prefix"], a["prep"], a["version_files"], a["changelog"])
-    job = Install(repo, "setup-release", a, files, merge(a["keep_ship"]), (HERE / "claude_section.md").read_text(), argv)
+    section = (HERE / "claude_section.md").read_text()
+    job = Install(repo, "setup-release", a, files, merge(a["keep_ship"]), section, argv, filled=section_for(section, a["keep_ship"]))
     if job.custom():
         return
     print("버전이 적힌 파일: " + (", ".join(f"{f} {v}" + (" (맞춤)" if f in a["version_files"] else "") for f, v in found.items()) or "없음"))
