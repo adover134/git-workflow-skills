@@ -1,6 +1,6 @@
 ---
 name: setup-project
-description: 저장소 설정의 시작점. 새 저장소에는 버전 확정 규칙, commit 규칙, 모듈 구조를 차례로 넣고 원격에 올린다. 이미 설정한 저장소면 지금 plugin 버전에 맞추고, 설치하다 멈췄거나 망가진 저장소면 빠지거나 바뀐 것을 원본으로 되돌린다.
+description: 저장소 설정의 시작점. 새 저장소에는 버전 확정 규칙, commit 규칙, 모듈 구조를 차례로 넣고 원격에 올린다. 이미 설정한 저장소면 지금 plugin 버전에 맞추고, 설치하다 멈췄거나 설치된 plugin의 파일이 망가졌으면 빠지거나 바뀐 것을 원본으로 되돌린다.
 disable-model-invocation: true
 argument-hint: "[모듈,...]"
 ---

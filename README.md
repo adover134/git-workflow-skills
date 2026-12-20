@@ -37,10 +37,10 @@ claude plugin uninstall git-workflow@git-workflow-skills
 claude plugin install git-workflow@git-workflow-skills
 ```
 
-**이미 설정한 저장소**: plugin을 업데이트해도 저장소에 넣은 파일은 그대로다. 그 저장소에서 세션을 열면 버전이 다르다고 한 번 알린다. `/git-workflow:setup-project`를 부르면 맞춘다.
+**저장소에 설치된 plugin을 새 버전에 맞출 때**: plugin을 업데이트해도 저장소에 넣은 파일은 그대로다. 그 저장소에서 세션을 열면 버전이 다르다고 한 번 알린다. `/git-workflow:setup-project`를 부르면 맞춘다.
 
-**파일이 망가지거나 누가 바꾼 저장소**: 버전이 같아도 `/git-workflow:setup-project`를 부른다. 원본과 다른 것을 되돌리고, 바꾸기 전의 파일은 `~/.claude/git-workflow/`에 저장한다. 위변조인지는 묻지 않는다. 일부러 고치려면 `/git-workflow:customize`로 고친다.
+**저장소에 설치된 plugin의 파일이 망가지거나 바뀌었을 때**: 버전이 같아도 `/git-workflow:setup-project`를 부른다. 원본과 다른 것을 되돌리고, 바꾸기 전의 파일은 `~/.claude/git-workflow/`에 저장한다. 위변조인지는 묻지 않는다. 일부러 고치려면 `/git-workflow:customize`로 고친다.
 
-**설치하다 실패한 저장소**: 부른 skill을 다시 부르면 남은 파일을 이어서 쓴다.
+**저장소에 설치하다 실패했을 때**: 부른 skill을 다시 부르면 남은 파일을 이어서 쓴다.
 
 code를 리뷰하거나 고치려면 [코드 리뷰 매뉴얼](docs/코드_리뷰_매뉴얼.md)을 본다.
