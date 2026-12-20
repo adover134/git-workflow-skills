@@ -5,6 +5,7 @@ set -euo pipefail
 export LC_ALL=C
 stop() { echo "guard 막음: $1" >&2; exit 1; }
 COMMON=" tests docs shared restore backup data models "     # 모듈이 아닌 맨 위 폴더(점으로 시작하는 폴더도 모듈이 아님)
+NAMES="'모듈 이름', '<모듈>_release_vA.B.C', 'release_vA.B.C', 'shared_<작업>', 'restore_<작업>' 중 하나로 지으세요"
 HEAD_ROW="| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 
 modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". README의 모듈 표, 표가 없으면 맨 위 폴더
@@ -35,7 +36,13 @@ owner() {  # $1=파일 $2=모듈 목록. 그 파일을 가진 가장 깊은 모�
 
 check() {  # $1=main  $2=commit  $3=branch 이름
   base=$(git merge-base "$1" "$2") || stop "main과 이어진 기록이 없습니다"
-  folder=${3%%/*}                      # page1/login -> page1
+  [[ $3 != */* ]] || stop "branch 이름에 /를 쓰지 않습니다. $NAMES: $3"
+  if [[ $3 =~ ^release_v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then   # main의 release. main에 있는 commit만 가리킨다
+    git merge-base --is-ancestor "$2" "$1" || stop "main에 없는 commit으로 main의 release를 만들 수 없습니다: $3"
+    return 0
+  fi
+  folder=$3                            # core -> core, core_release_v1.0.0 -> core
+  if [[ $3 =~ ^(.+)_release_v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then folder=${BASH_REMATCH[1]}; fi
 
   lost=$(comm -23 <(git ls-tree -d --full-tree --name-only "$base" | sort) \
                   <(git ls-tree -d --full-tree --name-only "$2" | sort))
@@ -53,14 +60,13 @@ $gone"
   count=$(git diff --no-renames --diff-filter=D --name-only "$base" "$2" | wc -l)
   [ "$count" -le 20 ] || stop "파일을 $count개 지웁니다(최대 20개)"
 
-  [[ $3 == */* ]] || stop "branch 이름을 '모듈/작업', 'shared/작업', 'restore/작업'으로 지으세요: $3"
-  [ "$folder" != restore ] || return 0     # 복구 PR(사고 복구). 폴더 소멸과 대량 삭제만 본다. 승인자가 확인한다
+  [[ $3 != restore_?* ]] || return 0     # 복구 PR(사고 복구). 폴더 소멸과 대량 삭제만 본다. 승인자가 확인한다
   dropped=$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))   # 이 branch가 표에서 지우거나 폴더를 바꾼 모듈
-  [ -z "$dropped" ] || stop "모듈 표에서 모듈이 빠지거나 폴더가 바뀝니다. 담당의 권한이 사라지므로 restore/ PR과 승인으로만 합니다:
+  [ -z "$dropped" ] || stop "모듈 표에서 모듈이 빠지거나 폴더가 바뀝니다. 담당의 권한이 사라지므로 restore_ PR과 승인으로만 합니다:
 $dropped"
   changed=$(git -c core.quotePath=false diff --no-renames --name-only "$base" "$2")
   bad=""
-  if [ "$folder" = shared ]; then          # 공통 파일과 새 모듈만. main에 있는 모듈의 파일은 그 담당 branch로
+  if [[ $3 == shared_?* ]]; then          # 공통 파일과 새 모듈만. main에 있는 모듈의 파일은 그 담당 branch로
     new=""                                 # 이 branch의 표에 새로 있는 이름이고, main에 없는 폴더인 모듈
     while IFS=$'\t' read -r n p; do
       [ -n "$p" ] || continue
@@ -71,11 +77,11 @@ $dropped"
       o=$(owner "$f" "$mods"$'\n'"$new")
       [ -z "$o" ] || named "$o" "$new" || bad+="$f ($o)"$'\n'
     done <<< "$changed"
-    [ -z "$bad" ] || stop "shared/ branch는 모듈의 파일을 바꿀 수 없습니다. 그 모듈의 branch로 바꾸세요:
+    [ -z "$bad" ] || stop "shared_ branch는 모듈의 파일을 바꿀 수 없습니다. 그 모듈의 branch로 바꾸세요:
 $bad"
   else
     named "$folder" "$mods" ||
-      stop "main에 $folder 모듈이 없습니다. 새 모듈은 shared/add-$folder PR로 더하고, 공통 파일은 shared/ branch로 바꾸세요"
+      stop "main에 $folder 모듈이 없습니다. branch 이름은 $NAMES. 새 모듈은 shared_add-$folder PR로 더합니다"
     while IFS= read -r f; do
       [ -n "$f" ] || continue
       o=$(owner "$f" "$mods")

@@ -12,17 +12,18 @@ USAGE = """사용:
   python3 install.py ruleset [--with-pr] [--with-commit-names] [--approvals=N]
   python3 install.py ruleset-approvers
   python3 install.py ruleset-backup
+  python3 install.py ruleset-release
   python3 install.py codeowners @팀장 [@승인담당자 ...]
 처음 설치할 때 이름이 겹치는 파일: --keep=<파일,...> 또는 --overwrite=<파일,...>
 내 설정(--update와 함께): --save=<파일,...> --reason="<이유>" | --apply=<파일,...> | --forget=<파일,...>
 """
 SPEC_FORMAT = """
-{"modules": [{"name", "role", "owner", "depends": [...], "path": 폴더(기본 name), "test": 명령(기본 pytest)}]}
-하위 모듈은 path를 상위 모듈 안에 둔다(예: {"name": "page1", "path": "web/src/pages/page1"})"""
+{"modules": [{"name", "role", "owner", "depends": [...], "path": 폴더(기본 name. core_login이면 core 안의 login), "test": 명령(기본 pytest)}]}
+하위 모듈은 path를 상위 모듈 안에 둔다(예: {"name": "web_src_pages_page1", "path": "web/src/pages/page1"})"""
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(HERE / "member"))
 from installer import Install, known_args, saved, write  # noqa: E402
-from skeleton import PY_TEST, module, module_files, problems, read_table, table_section  # noqa: E402
+from skeleton import PY_TEST, default_path, module, module_files, name_problems, problems, read_table, table_section  # noqa: E402
 
 
 def die(msg):
@@ -35,9 +36,12 @@ def load_spec(path):
         text = sys.stdin.read() if path == "-" else Path(path).read_text()
         mods = [module(m["name"], m.get("path", ""), m.get("role", ""), m.get("owner", ""),
                        m.get("depends", []), m.get("test", "")) for m in json.loads(text)["modules"]]
+        for m, raw in sorted(zip(mods, json.loads(text)["modules"]), key=lambda x: len(x[0]["name"])):   # 상위 모듈부터
+            if not raw.get("path"):
+                m["path"] = default_path(m["name"], mods) or die(f"{m['name']}의 폴더를 이름만으로 정할 수 없습니다. path를 적습니다")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         die(f"설계 파일을 읽지 못했습니다({e}). 형식: {SPEC_FORMAT}")
-    bad = problems(mods) + ([] if mods else ["모듈이 하나도 없습니다"])
+    bad = problems(mods) + [x for m in mods for x in name_problems(m)] + ([] if mods else ["모듈이 하나도 없습니다"])
     if bad:
         die("\n".join(bad))
     return mods
@@ -70,8 +74,8 @@ def tree(mods, with_pr):
 
 def readme_section(mods):
     return ("## 모듈\n\n" + table_section(mods) +
-            "\n\nbranch 이름 앞부분이 모듈 이름이다(`<모듈>/<작업>`). 그 branch는 그 모듈의 폴더만 바꾸고, "
-            "폴더 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 공통 파일은 `shared/<작업>`으로 바꾼다. "
+            "\n\n모듈마다 branch가 하나이고 이름은 모듈 이름과 같다(release는 `<모듈>_release_vA.B.C`). 그 branch는 그 모듈의 폴더만 바꾸고, "
+            "폴더 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 공통 파일은 `shared_<작업>` branch로 바꾼다. "
             "test는 그 모듈의 폴더에서 실행한다.\n")
 
 
@@ -81,7 +85,7 @@ def text(name):
 
 def claude_section(first):
     return (text("claude_section.md")
-            .replace("(A/login이면 A 모듈의 폴더만 고친다)", f"({first['name']}/login이면 {first['name']} 모듈의 폴더만 고친다)")
+            .replace("(`A` branch는 A 모듈의 폴더만 고친다)", f"(`{first['name']}` branch는 {first['name']} 모듈의 폴더만 고친다)")
             .replace("`git add A/`", f"`git add {first['path']}/`"))
 
 
@@ -187,7 +191,8 @@ def ruleset(with_pr, approvals, with_commit_names=False):
             {"type": "pull_request", "parameters": {
                 "required_approving_review_count": approvals, "dismiss_stale_reviews_on_push": True,
                 "require_code_owner_review": False, "require_last_push_approval": False,
-                "required_review_thread_resolution": False}},
+                "required_review_thread_resolution": False,
+                "allowed_merge_methods": ["merge"]}},   # squash나 rebase로 합치면 계속 쓰는 모듈 branch가 다음 merge에서 충돌한다
             {"type": "required_status_checks", "parameters": {
                 "strict_required_status_checks_policy": False,
                 "required_status_checks": [{"context": c} for c in checks]}},
@@ -229,6 +234,19 @@ def backup_ruleset():
     }, ensure_ascii=False, indent=2)
 
 
+def release_ruleset():
+    """main의 release branch를 저장소 관리자(팀장)만 만들게 하는 ruleset JSON을 반환한다."""
+    # guard는 누가 push했는지 모르므로 GitHub이 막는다. 모듈의 core_release_v1.0.0은 걸리지 않는다
+    return json.dumps({
+        "name": "main release 보호",
+        "target": "branch",
+        "enforcement": "active",
+        "conditions": {"ref_name": {"include": ["refs/heads/release_*"], "exclude": []}},
+        "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}],   # 5 = admin
+        "rules": [{"type": "creation"}, {"type": "update"}],
+    }, ensure_ascii=False, indent=2)
+
+
 def main():
     argv = sys.argv[1:]
     with_pr = "--with-pr" in argv
@@ -242,6 +260,8 @@ def main():
         return print(approvers_ruleset())
     if args[:1] == ["ruleset-backup"] and len(args) == 1:
         return print(backup_ruleset())
+    if args == ["ruleset-release"]:
+        return print(release_ruleset())
     if args[:1] == ["tree"] and len(args) == 2:
         return print(tree(load_spec(args[1]), with_pr))
     update = "--update" in argv and len(args) == 1

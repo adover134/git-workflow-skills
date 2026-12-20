@@ -1,0 +1,170 @@
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+PLUGIN = Path(__file__).resolve().parent.parent
+INSTALL = PLUGIN / "skills/setup-module-branches/scripts/install.py"
+SPEC = {"modules": [{"name": "core", "role": "계산", "owner": "@a"}, {"name": "web", "role": "화면", "owner": "@b"}]}
+ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+
+
+def run(repo, *args, check=True, stdin=None):
+    out = subprocess.run(args, cwd=repo, env=ENV, input=stdin, capture_output=True, text=True)
+    assert not check or out.returncode == 0, out.stdout + out.stderr
+    return out
+
+
+def member(repo, *args, check=True):
+    return run(repo, sys.executable, ".claude/module/setup.py", *args, check=check)
+
+
+def current(repo):
+    return run(repo, "git", "branch", "--show-current").stdout.strip()
+
+
+def save(repo, rel, text):
+    path = repo / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    run(repo, "git", "add", rel)
+    run(repo, "git", "commit", "-qm", f"{rel} 변경")
+
+
+def merge_pr(repo, name):
+    """GitHub에서 PR을 merge commit으로 합친 상황을 만든다."""
+    run(repo, "git", "push", "-q", "origin", name)
+    run(repo, "git", "switch", "-q", "--detach", "origin/main")
+    run(repo, "git", "merge", "-q", "--no-ff", "--no-edit", f"refs/heads/{name}")
+    run(repo, "git", "push", "-q", "--no-verify", "origin", "HEAD:main")
+    run(repo, "git", "switch", "-q", name)
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    """core를 맡은 팀원의 clone을 만든다."""
+    monkeypatch.setitem(ENV, "GIT_WORKFLOW_HOME", str(tmp_path / "home"))
+    repo = tmp_path / "work"
+    run(tmp_path, "git", "init", "-q", "--bare", "-b", "main", "origin.git")
+    run(tmp_path, "git", "clone", "-q", "origin.git", "work")
+    run(repo, "git", "switch", "-q", "-c", "main", check=False)
+    run(repo, "git", "config", "core.hooksPath", ".githooks")
+    run(repo, "git", "commit", "-q", "--allow-empty", "-m", "시작")
+    out = run(repo, sys.executable, str(INSTALL), "lead", ".", "-", stdin=json.dumps(SPEC)).stdout
+    (repo / "README.md").write_text("# 시험\n\n" + out.split("README.md에 더할 절:\n")[1])
+    run(repo, "git", "add", "-A")
+    run(repo, "git", "commit", "-qm", "뼈대")
+    run(repo, "git", "push", "-q", "origin", "main")
+    member(repo, "setup", "core")
+    return repo
+
+
+def test_branch_has_the_module_name(repo):
+    member(repo, "branch")
+    assert current(repo) == "core"
+    save(repo, "core/a.py", "x = 1\n")
+    run(repo, "git", "push", "-q", "origin", "core")
+
+
+def test_branch_is_reused_after_merge(repo):
+    member(repo, "branch")
+    save(repo, "core/a.py", "x = 1\n")
+    merge_pr(repo, "core")
+    run(repo, "git", "switch", "-q", "main")
+    member(repo, "branch")
+    assert current(repo) == "core"
+    assert run(repo, "git", "diff", "origin/main", "HEAD", "--").stdout == ""
+    save(repo, "core/a.py", "x = 2\n")
+    run(repo, "git", "push", "-q", "origin", "core")
+
+
+def test_branch_takes_what_a_teammate_pushed(repo):
+    member(repo, "branch")
+    save(repo, "core/a.py", "x = 1\n")
+    run(repo, "git", "push", "-q", "origin", "core")
+    run(repo, "git", "switch", "-q", "main")
+    run(repo, "git", "branch", "-q", "-D", "core")
+    member(repo, "branch", "core")
+    assert (repo / "core/a.py").exists()
+
+
+def test_branch_stops_on_conflict(repo):
+    member(repo, "branch")
+    save(repo, "core/a.py", "x = 1\n")
+    run(repo, "git", "switch", "-q", "--detach", "origin/main")
+    save(repo, "core/a.py", "x = 2\n")
+    run(repo, "git", "push", "-q", "--no-verify", "origin", "HEAD:main")
+    out = member(repo, "branch", check=False)
+    assert out.returncode == 1
+    assert "core/a.py" in out.stderr
+
+
+@pytest.mark.parametrize("pushed", [False, True])
+def test_branch_names_of_the_old_form_are_reported(repo, pushed):
+    run(repo, "git", "branch", "core/login", "main")
+    if pushed:
+        run(repo, "git", "push", "-q", "--no-verify", "origin", "core/login")
+        run(repo, "git", "branch", "-q", "-D", "core/login")
+    out = member(repo, "branch", check=False)
+    assert out.returncode == 1
+    assert "core/login" in out.stderr
+
+
+def test_branch_of_other_module_is_refused(repo):
+    assert member(repo, "branch", "web", check=False).returncode == 1
+
+
+def test_sub_module_goes_inside_the_parent(repo):
+    run(repo, "git", "switch", "-q", "main")
+    member(repo, "add", "core_login", "로그인")
+    assert current(repo) == "shared_add-core_login"
+    assert (repo / "core/login/README.md").exists()
+    assert "| `core_login` | [`core/login/`]" in (repo / "README.md").read_text()
+
+
+@pytest.mark.parametrize("args", [("login", "--path", "core/login"), ("shared_x",), ("core_release_v1.0.0",), ("core_src_login",), ("core_login", "--path", "core/src/login")])
+def test_names_that_do_not_fit_a_branch_are_refused(repo, args):
+    out = member(repo, "add", args[0], "설명", *args[1:], check=False)
+    assert out.returncode == 1
+    assert args[0] in out.stderr
+
+
+def test_design_puts_sub_modules_inside_the_parent(tmp_path):
+    spec = {"modules": [{"name": "core_login"}, {"name": "core"}]}
+    out = run(tmp_path, sys.executable, str(INSTALL), "tree", "/dev/stdin", stdin=json.dumps(spec)).stdout
+    assert "core/login/  core_login" in out
+
+
+def test_main_accepts_only_merge_commits(tmp_path):
+    rules = json.loads(run(tmp_path, sys.executable, str(INSTALL), "ruleset").stdout)["rules"]
+    pr = next(r for r in rules if r["type"] == "pull_request")
+    assert pr["parameters"]["allowed_merge_methods"] == ["merge"]
+
+
+def test_design_needs_a_path_when_the_name_is_not_enough(tmp_path):
+    spec = {"modules": [{"name": "web"}, {"name": "web_src_pages_page1"}]}
+    assert run(tmp_path, sys.executable, str(INSTALL), "tree", "/dev/stdin", stdin=json.dumps(spec), check=False).returncode == 1
+    spec["modules"][1]["path"] = "web/src/pages/page1"
+    assert "web/src/pages/page1/" in run(tmp_path, sys.executable, str(INSTALL), "tree", "/dev/stdin", stdin=json.dumps(spec)).stdout
+
+
+def test_release_branches_can_be_pushed(repo):
+    member(repo, "branch")
+    save(repo, "core/a.py", "x = 1\n")
+    run(repo, "git", "branch", "core_release_v1.0.0")
+    run(repo, "git", "push", "-q", "origin", "core_release_v1.0.0")
+    run(repo, "git", "branch", "release_v1.0.0", "origin/main")
+    run(repo, "git", "push", "-q", "origin", "release_v1.0.0")
+    run(repo, "git", "branch", "release_v1.0.1", "core")   # main에 없는 commit
+    assert run(repo, "git", "push", "-q", "origin", "release_v1.0.1", check=False).returncode
+
+
+def test_only_the_admin_creates_main_releases(tmp_path):
+    rules = json.loads(run(tmp_path, sys.executable, str(INSTALL), "ruleset-release").stdout)
+    assert rules["conditions"]["ref_name"]["include"] == ["refs/heads/release_*"]
+    assert {"type": "creation"} in rules["rules"]
+    assert [a["actor_id"] for a in rules["bypass_actors"]] == [5]

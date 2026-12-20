@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skeleton import (NAME, add_readme_row, inside, module, module_files,  # noqa: E402
-                      modules_of, needed_modules, owner, problems, read_table, readme_row, set_owner)
+from skeleton import (NAME, add_readme_row, default_path, inside, module, module_files,  # noqa: E402
+                      modules_of, name_problems, needed_modules, owner, problems, read_table, readme_row, set_owner)
 
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or ".")
 GIT_DIR = Path(subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
@@ -22,7 +22,7 @@ USAGE = """사용(저장소 맨 위에서): python3 .claude/module/setup.py <명
   claim <모듈>=@아이디 [<모듈>=@아이디 ...] [--replace]
   setup <모듈> [<모듈> ...]
   sparse
-  branch [<모듈>] <작업>
+  branch [<모듈>]
   status
   refresh
   add <모듈> "<하는 일>" [--owner 담당] [--depends a,b] [--path 폴더] [--test "명령"]
@@ -220,19 +220,22 @@ def add(argv):
     p.add_argument("--owner", default=""), p.add_argument("--depends", default="")
     p.add_argument("--path", default=""), p.add_argument("--test", default="")
     a = p.parse_args(argv)
-    new = module(a.name, a.path, a.role, a.owner, [d for d in a.depends.split(",") if d], a.test)
     if git("status", "--porcelain", "-uno").strip():   # 추적하지 않는 파일(도구의 상태 폴더 등)은 막지 않는다
         sys.exit("commit하지 않은 변경이 있습니다. 먼저 정리합니다")
     mods = modules()
+    path = a.path or default_path(a.name, mods)
+    if not path:
+        sys.exit(f"{a.name}의 폴더를 이름만으로 정할 수 없습니다. --path로 적습니다")
+    new = module(a.name, path, a.role, a.owner, [d for d in a.depends.split(",") if d], a.test)
     readme = git("show", "origin/main:README.md", check=False)
     if "/" in new["path"] and add_readme_row(readme, "") is None:
         sys.exit("README에 모듈 표가 없어 하위 모듈을 적을 곳이 없습니다. 표를 먼저 만듭니다")
-    bad = problems(mods + [new])
+    bad = problems(mods + [new]) + name_problems(new)
     if bad:
         sys.exit("\n".join(bad))
     if subprocess.run(["git", "cat-file", "-e", f"origin/main:{new['path']}"], cwd=ROOT, capture_output=True).returncode == 0:
         sys.exit(f"{new['path']}/은 main에 이미 있는 폴더입니다. 새 모듈은 새 폴더에 만듭니다")
-    git("switch", "-c", f"shared/add-{a.name}", "--no-track", "origin/main")
+    git("switch", "-c", f"shared_add-{a.name}", "--no-track", "origin/main")
     if sparse_on():
         git("sparse-checkout", "add", new["path"])
     for rel, body in module_files(new).items():
@@ -243,7 +246,7 @@ def add(argv):
     text = add_readme_row((ROOT / "README.md").read_text(), readme_row(new)) if (ROOT / "README.md").exists() else None
     if text:
         (ROOT / "README.md").write_text(text)
-    print(f"branch shared/add-{a.name} (최신 main에서). commit하지 않았다")
+    print(f"branch shared_add-{a.name} (최신 main에서). commit하지 않았다")
     print("만든 것: " + ", ".join(module_files(new)))
     print("고친 것: README.md의 모듈 표" if text else f"README.md에 모듈 표가 없어 이 줄을 넣지 못했습니다: {readme_row(new)}")
 
@@ -275,7 +278,7 @@ def claim(argv):
     taken = [f"{m['name']}: {m['owner']}" for m in todo if m["owner"]]
     if taken and not a.replace:
         sys.exit("이미 담당이 있습니다: " + ", ".join(taken) + ". 본인이면 그대로 setup을 하고, 담당을 바꾸기로 했으면 --replace를 붙입니다")
-    name = f"shared/claim-{'-'.join(who)}"
+    name = f"shared_claim-{'-'.join(who)}"
     if git("branch", "--list", name).strip():   # 다시 부른 것: 최신 main을 합치고 표는 main의 것에서 다시 쓴다
         git("switch", name)
         git("merge", "--no-commit", "--no-ff", "origin/main", check=False)
@@ -326,19 +329,34 @@ def sparse():
 
 
 def branch(args):
+    """내 모듈의 branch로 옮기고 최신 main을 합친다. 없으면 만든다."""
     names = need_mine()
-    if len(args) == 1 and len(names) == 1:
-        mod, work = names[0], args[0]
-    elif len(args) == 2 and args[0] in names:
-        mod, work = args
-    else:
-        sys.exit(f"branch <모듈> <작업>으로 씁니다. 맡은 모듈: {', '.join(names)}")
-    if not re.fullmatch(NAME, work):
-        sys.exit("작업 이름은 영문, 숫자, _ . -만 씁니다")
+    if len(args or names) != 1 or (args and args[0] not in names):
+        sys.exit(f"branch <모듈>로 씁니다. 맡은 모듈: {', '.join(names)}")
+    mod = (args or names)[0]
+    if git("status", "--porcelain", "-uno").strip():
+        sys.exit("commit하지 않은 변경이 있습니다. 먼저 정리합니다")
     git("fetch", "-q", "origin", "main")
-    git("switch", "-c", f"{mod}/{work}", "--no-track", "origin/main")
+    # git은 core/login이 있으면 core를 만들지 못한다
+    old = git("branch", "--list", f"{mod}/*", "--format=%(refname:short)").split()
+    old += ["origin/" + x.split("refs/heads/")[1] for x in git("ls-remote", "--heads", "origin", f"refs/heads/{mod}/*").splitlines()]
+    if old:
+        sys.exit(f"이전 형식의 branch가 있어 {mod}를 쓸 수 없습니다: {', '.join(old)}. merge하거나 이름을 바꾼 뒤 지웁니다")
+    git("fetch", "-q", "origin", f"+refs/heads/{mod}:refs/remotes/origin/{mod}", check=False)   # 아직 push한 적이 없으면 없다
+    pushed = git("branch", "-r", "--list", f"origin/{mod}").strip()
+    if not git("branch", "--list", mod).strip():
+        git("switch", "-c", mod, "--no-track", f"refs/remotes/origin/{mod}" if pushed else "origin/main")
+    else:
+        git("switch", mod)
+    for ref in ([f"refs/remotes/origin/{mod}"] if pushed else []) + ["origin/main"]:
+        git("merge", "-q", "--no-edit", ref, check=False)
+        left = git("diff", "--name-only", "--diff-filter=U").split()
+        if left:
+            sys.exit(f"{ref}를 합치다 충돌했습니다: {', '.join(left)}. 풀고 commit한 뒤 다시 합니다")
+        if subprocess.run(["git", "merge-base", "--is-ancestor", ref, "HEAD"], cwd=ROOT).returncode:
+            sys.exit(f"{ref}를 합치지 못했습니다. git merge {ref}의 오류를 봅니다")
     path = {m["name"]: m["path"] for m in modules(fetch=False)}[mod]
-    print(f"branch {mod}/{work} (최신 main에서). {path}/ 안만 바꾸고(하위 모듈 폴더 제외) git add {path}로 stage한다")
+    print(f"branch {mod} (최신 main을 합침). {path}/ 안만 바꾸고(하위 모듈 폴더 제외) git add {path}로 stage한다")
 
 
 def status():
@@ -361,7 +379,7 @@ def main():
         return setup(args[1:])
     if args == ["sparse"]:
         return sparse()
-    if 2 <= len(args) <= 3 and args[0] == "branch":
+    if 1 <= len(args) <= 2 and args[0] == "branch":
         return branch(args[1:])
     if args == ["status"]:
         return status()

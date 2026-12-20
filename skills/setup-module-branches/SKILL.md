@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: "[lead [모듈,...] | member]"
 ---
 
-모듈마다 폴더 하나를 맡고, branch 이름 앞부분이 모듈 이름이다(`A/login`은 A의 폴더만 바꾼다). 모듈의 폴더는 README의 모듈 표에 적는다. 모듈 안에 다른 모듈(하위 모듈)을 둘 수 있다. 예: React 진입점 `web/` 안에 페이지 `web/src/pages/page1/`, `web/src/pages/page2/`를 각자 맡는다. 파일의 담당은 그 파일을 담은 가장 깊은 모듈이라, `web/`의 담당도 페이지 폴더는 바꿀 수 없다. 공통 파일(맨 위 파일, `.github/`, `tests/`, `docs/` 등)은 `shared/작업` branch로 바꾸고, 이 branch는 main에 있는 모듈의 파일을 바꿀 수 없다. 새 모듈은 `shared/add-<모듈>`로 더하고, 표에 없는 모듈의 `<모듈>/작업` branch는 막힌다. 모듈이 사라지면 그 담당의 권한도 사라지므로, 모듈 폴더가 통째로 사라지는 변경은 어느 branch든 막고, 표에서 모듈을 지우거나 폴더를 바꾸는 변경은 `restore/` branch에서만 받는다. 사고 복구(지운 모듈 되살리기, 덮인 main 되돌리기)만 `restore/작업` branch로 모듈 폴더를 바꿀 수 있고, merge는 승인자가 확인한다.
+모듈마다 폴더 하나와 branch 하나를 맡고, branch 이름은 모듈 이름과 같다(`core` branch는 core의 폴더만 바꾼다). 모듈의 release branch `core_release_v1.0.0`은 담당이, main의 release branch `release_v1.0.0`은 팀장이 `/release-version`으로 만든다. branch 이름에 `/`를 쓰지 않는다. git은 `core`와 `core/login`을 함께 만들지 못하기 때문이다. 모듈의 폴더는 README의 모듈 표에 적는다. 작업을 나눠 맡을 때는 모듈 안에 하위 모듈을 둔다. 모듈 이름은 폴더 경로 전체의 `/`를 `_`로 바꾼 것이다(`core/login/` 폴더는 `core_login` 모듈). 예: React 진입점 `web/` 안에 페이지 `web/src/pages/page1/`(`web_src_pages_page1`), `web/src/pages/page2/`(`web_src_pages_page2`)를 각자 맡는다. 파일의 담당은 그 파일을 담은 가장 깊은 모듈이라, `web/`의 담당도 페이지 폴더는 바꿀 수 없다. 공통 파일(맨 위 파일, `.github/`, `tests/`, `docs/` 등)은 `shared_작업` branch로 바꾸고, 이 branch는 main에 있는 모듈의 파일을 바꿀 수 없다. 새 모듈은 `shared_add-<모듈>`로 더하고, 표에 없는 모듈 이름의 branch는 막힌다. 모듈이 사라지면 그 담당의 권한도 사라지므로, 모듈 폴더가 통째로 사라지는 변경은 어느 branch든 막고, 표에서 모듈을 지우거나 폴더를 바꾸는 변경은 `restore_` branch에서만 받는다. 사고 복구(지운 모듈 되살리기, 덮인 main 되돌리기)만 `restore_작업` branch로 모듈 폴더를 바꿀 수 있고, merge는 승인자가 확인한다.
 검사와 test, AI 리뷰는 GitHub의 컴퓨터에서 돈다. merge 여부는 사람이 정하고, 승인한 뒤에는 검사가 끝나면 GitHub이 merge한다.
 
 ## 팀장과 팀원
@@ -35,8 +35,8 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
 ## 팀장
 
 1. **모듈 정하기** ✋: 가장 먼저 묻는다. 인자(`$1`)에 모듈 목록이 있으면 그것을 보이고 확인한다.
-   - 모듈 이름. 영문, 숫자, `_ . -`만 쓴다. `shared`, `tests`, `docs`, `data`, `models`, 점으로 시작하는 이름은 쓸 수 없다. 저장소 전체에서 겹치면 안 된다.
-   - 폴더. 기본은 맨 위의 `<모듈 이름>/`. 하위 모듈이면 상위 모듈 안의 경로(예: `web/src/pages/page1`).
+   - 모듈 이름. 영문, 숫자, `_ . -`만 쓴다. `shared`, `tests`, `docs`, `data`, `models`, 점으로 시작하는 이름은 쓸 수 없다. 저장소 전체에서 겹치면 안 된다. 폴더 경로 전체의 `/`를 `_`로 바꾼 것이다(`web/src/pages/page1`은 `web_src_pages_page1`). 이 이름이 branch 이름이 되므로 `shared_`, `restore_`, `release_`로 시작하거나 `_release_v1.0.0` 같은 글자가 들어간 이름은 쓸 수 없다.
+   - 폴더. 기본은 맨 위의 `<모듈 이름>/`이고, `core_login`처럼 상위 모듈의 이름으로 시작하면 `core/login/`이다. 사이에 모듈이 아닌 폴더가 있으면 경로를 적는다(예: `web_src_pages_page1`의 폴더 `web/src/pages/page1`).
    - 모듈마다 하는 일 한 줄, 담당자(팀장 본인이 맡는 모듈만 `@아이디`로 적고 나머지는 비워 둔다. 팀원이 clone한 뒤 담당을 적는 PR로 정한다), 부르는 모듈(의존 방향. 예: `web`이 `core`를 부른다. 서로 부르지 않게 한다).
    - test 명령. 그 모듈의 폴더에서 실행한다. 기본은 `pip install -r requirements.txt pytest && python -m pytest`. 다른 언어면 직접 정한다(예: React 페이지 `cd ../../.. && npm ci && npx vitest run src/pages/page1`). `|`와 `` ` ``는 쓸 수 없고 여러 명령은 `&&`로 잇는다. 기본 test가 아니면 뼈대는 그 폴더의 `README.md`만 만든다.
    - 하위 모듈을 두는 React 같은 진입점이면, router가 페이지 폴더를 자동으로 읽게(예: `import.meta.glob('./pages/*/index.tsx')`) 권한다. 페이지를 router 파일에 직접 import하면 페이지를 더할 때마다 진입점 담당의 PR이 필요하고, 페이지를 숨긴 clone에서 build가 깨진다.
@@ -45,7 +45,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - 원격이 GitHub인지(`gh repo view --json nameWithOwner,visibility,isPrivate`) 본다. 🔴 무료 계정의 private 저장소는 main 보호가 강제되지 않는다. 그렇다면 public으로 바꾸거나 Pro 계정에 두는 방법을 알리고, 이어서 할지 묻는다. 원격이 없으면 GitHub에 저장소를 만들지 묻는다.
    - 맨 위에 code 파일이 있으면 멈춘다. 모듈 폴더로 옮기는 일은 이 skill이 하지 않는다. 사용자와 따로 정한다.
    - `git status --short`가 비어 있지 않으면 목록을 보이고, 이어서 할지 묻는다.
-   - `.claude/hooks/git_guard.py`(`/git-workflow:setup-release`), `.githooks/commit-msg`(`/git-workflow:setup-commit-rules`)가 있는지 알린다. 없어도 진행할 수 있다.
+   - `.claude/hooks/git_guard.py`(`/git-workflow:setup-release`), `.githooks/commit-msg`(`/git-workflow:setup-commit-rules`)가 있는지 알린다. 없어도 진행할 수 있다. `git_guard.py`의 `RELEASE_PREFIX`가 `release_`가 아니면 `setup-release`의 처음 설치하는 명령을 release prefix `release_`로 다시 실행할지 묻는다. `/`가 든 branch는 `guard`가 막는다.
 3. **나머지 정하기** ✋
    - AI 리뷰(`--with-pr`)를 넣을지. PR마다 GitHub의 컴퓨터에서 `gemma4:12b`가 diff를 읽고 변경 보고서를 단다. 작은 diff에 약 4분, merge를 막지 않는다. 문서, lock 파일, 데이터는 보내지 않는다(`review.py`의 `SKIP`을 저장소에 맞게 고친다). public 저장소는 무료, private 무료 계정은 한 달 약 2,000분 안에서 쓴다.
    - 혼자인지 팀인지. 팀이면 merge 전에 누구의 승인을 받을지 고르게 한다.
@@ -57,7 +57,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" lead . - [--with-pr] --dry-run <<'EOF'
    {"modules": [{"name": "core", "role": "계산", "owner": "", "depends": []},
                 {"name": "web", "role": "화면", "owner": "@<팀장>", "depends": ["core"], "test": "npm ci && npm test"},
-                {"name": "page1", "path": "web/src/pages/page1", "role": "페이지 1", "owner": "",
+                {"name": "web_src_pages_page1", "path": "web/src/pages/page1", "role": "페이지 1", "owner": "",
                  "test": "cd ../../.. && npm ci && npx vitest run src/pages/page1"}]}
    EOF
    ```
@@ -84,15 +84,18 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
      `gh api -X POST repos/<owner>/<repo>/rulesets --input -`로 만든다. 지우기 금지, force push 금지, PR 필수, 필수 검사(`guard`, `test`, AI 리뷰를 넣었으면 `report`, `.github/workflows/commit-names.yml`이 있으면 `commit-names`)다.
    - 승인 담당자나 팀장의 승인(3단계에서 골랐을 때): 위의 ruleset은 `--approvals` 없이 만들고, `install.py ruleset-approvers`의 JSON으로 ruleset을 하나 더 만든다. 누구도 자기 PR을 승인할 수 없으므로, 팀장의 PR은 승인 담당자가 승인하거나 팀장이 관리자의 예외로 merge한다(PR 화면의 "bypass" 선택). 예외는 이 ruleset에만 걸려 `guard`와 `test`는 팀장도 통과해야 한다. `gh api repos/<owner>/<repo>/codeowners/errors`가 빈 목록인지 본다(없는 아이디, 쓰기 권한이 없는 사람이 나온다).
    - 복구 지점 보호 ruleset: `install.py ruleset-backup`의 JSON으로 같은 명령을 한 번 더 실행한다. `backup.yml`이 main의 정상 push마다 옮기는 `backup/main`의 삭제와 force push를 막는다. main이 force push로 덮이면 이 branch가 덮이기 전의 main이다.
-   - AI 리뷰를 넣었으면 auto-merge와 merge 뒤 branch 삭제를 켠다: `gh api -X PATCH repos/<owner>/<repo> -F allow_auto_merge=true -F delete_branch_on_merge=true`.
+   - main의 release branch를 팀장만 만들게 하는 ruleset: `install.py ruleset-release`의 JSON으로 만든다. `guard`는 누가 push했는지 모르기 때문에 GitHub이 막는다.
+   - merge 방법은 위 ruleset이 merge commit 하나로 정한다. squash나 rebase로 합치면 main에 다른 commit이 생겨, 계속 쓰는 모듈 branch가 다음 merge에서 충돌한다.
+   - merge 뒤 branch 자동 삭제는 켜지 않는다. 모듈 branch를 계속 쓰기 때문이다. 다 쓴 `shared_`, `restore_` branch만 직접 지운다.
+   - AI 리뷰를 넣었으면 auto-merge를 켠다: `gh api -X PATCH repos/<owner>/<repo> -F allow_auto_merge=true`.
    - 같은 이름의 ruleset이 이미 있으면(`gh api repos/<owner>/<repo>/rulesets`) 새로 만들지 않고 차이를 보이고 묻는다.
 11. **보고와 남길 일**
    - 원격의 구조, test 결과, 만든 ruleset을 보인다.
    - 팀원에게 전할 것: 저장소를 clone하고 그 폴더에서 Claude Code를 연다. Claude가 맡을 모듈을 묻고 담당을 적는 PR을 만든다(plugin 설치는 필요 없다). 팀장이나 승인 담당자가 merge하면 담당이 확정된다.
    - 모듈마다 `README.md`의 "연결 방법"을 담당자가 채운다.
-   - 확인 방법: `<모듈>/시험` branch에서 다른 모듈 파일을 하나 바꿔 PR을 열면 `guard`가 막아야 한다. 자기 폴더만 바꾼 PR은 검사가 모두 통과해야 한다.
-   - 나중에 모듈이나 팀원이 늘면: 새 모듈은 누구나 `/module-setup add <모듈>`로 `shared/add-<모듈>` PR을 만든다(뼈대와 README의 모듈 표. `test.yml`은 표를 읽으므로 고치지 않는다). 새 팀원은 clone하고 `/module-setup`. 기존 팀원의 금지 목록은 다음 세션을 열 때 main에 맞춰진다.
-12. **팀장의 모듈** ✋: 팀장도 모듈을 맡는지 묻는다. 맡으면 모듈 표에 담당으로 적혀 있는지 본다. 비어 있으면 팀원과 같이 `claim`으로 PR부터 만든다. 적혀 있으면 `python3 .claude/module/setup.py setup <모듈>`을 실행하고, 첫 작업 branch를 만들지 묻는다(`python3 .claude/module/setup.py branch <작업>`). 이후 팀장도 main이 아니라 `<모듈>/<작업>` branch와 PR로 일한다.
+   - 확인 방법: 모듈 branch에서 다른 모듈 파일을 하나 바꿔 PR을 열면 `guard`가 막아야 한다. 자기 폴더만 바꾼 PR은 검사가 모두 통과해야 한다.
+   - 나중에 모듈이나 팀원이 늘면: 새 모듈은 누구나 `/module-setup add <모듈>`로 `shared_add-<모듈>` PR을 만든다(뼈대와 README의 모듈 표. `test.yml`은 표를 읽으므로 고치지 않는다). 새 팀원은 clone하고 `/module-setup`. 기존 팀원의 금지 목록은 다음 세션을 열 때 main에 맞춰진다.
+12. **팀장의 모듈** ✋: 팀장도 모듈을 맡는지 묻는다. 맡으면 모듈 표에 담당으로 적혀 있는지 본다. 비어 있으면 팀원과 같이 `claim`으로 PR부터 만든다. 적혀 있으면 `python3 .claude/module/setup.py setup <모듈>`을 실행하고, 모듈 branch를 만들지 묻는다(`python3 .claude/module/setup.py branch <모듈>`). 이후 팀장도 main이 아니라 `<모듈>` branch와 PR로 일한다.
 
 ## 이미 있는 파일
 

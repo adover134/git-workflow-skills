@@ -38,7 +38,7 @@ argument-hint: "[모듈,...]"
 2. **시작 commit** ✋
    README를 담은 commit이 없으면 프로젝트 이름과 한 줄 설명을 묻고 `README.md`를 만든다. test가 만드는 캐시가 다음 단계의 commit에 섞이지 않도록 `.gitignore`에 `__pycache__/`, `.pytest_cache/`를 함께 넣는다. 두 파일을 commit한다(`[문서] 프로젝트 시작`). 이 commit이 `v0.0.0`이 된다. README가 이미 있으면 `.gitignore`만 확인한다.
 3. **버전 확정 규칙**: `setup-release`의 절차를 따른다.
-   - 작업 branch는 `main`이다(모듈 구조는 main에 PR로 합친다).
+   - 작업 branch는 `main`이다(모듈 구조는 main에 PR로 합친다). release prefix는 `release_`다(모듈 저장소의 branch 이름에는 `/`를 쓰지 않는다).
    - 마지막에 그 skill이 쓴 파일만 이름을 지정해 commit한다(`[설정] 버전 확정 규칙 추가`). 폴더째 넣지 않는다. 다음 skill의 확인 단계가 깨끗한 상태에서 시작하게 하기 위해서다.
 4. **commit 규칙**: `setup-commit-rules`의 절차를 따른다.
    - 이름 검사를 켠 뒤부터는 이 규칙대로 commit한다. 이 단계의 파일도 규칙에 따라 세부 작업별로 commit한다.
@@ -47,7 +47,7 @@ argument-hint: "[모듈,...]"
    - 팀장의 모듈 단계에서 `setup.py setup <모듈>`이 push 전 검사와 `.githooks/`의 commit 이름 검사를 `.git/hooks/`로 복사하고, 4단계에서 켠 `core.hooksPath`를 끈다. `core.hooksPath=.githooks`는 sparse checkout이 `.githooks/`를 숨기면 hook을 아무 말 없이 건너뛰기 때문이다. 팀장이 모듈을 맡지 않으면 `core.hooksPath`를 그대로 둔다.
    - README의 clone 안내에는 `git config core.hooksPath .githooks` 대신 `/module-setup`을 적는다.
    - 원격에 올리는 단계에서 tag `v0.0.0`도 함께 올린다(`git push origin main v0.0.0`). 3단계가 넣은 hook이 실행 전에 묻는다.
-   - main 보호를 켠 뒤로는 팀장도 `<모듈>/<작업>` branch와 PR로 일한다.
+   - main 보호를 켠 뒤로는 팀장도 `<모듈>` branch와 PR로 일한다.
 6. **보고**
    - 단계마다 결과를 한 줄씩 보인다: 넣은 규칙, 만든 구조, test 결과, 만든 commit의 이름, 원격 상태.
    - 3\~5단계에서 모은 "사용자에게 남길 일"을 겹치는 것을 합쳐 보인다. 예: 새 세션에서 push 확인 창이 뜨는지 보기. `setup-release`가 남기는 작업 branch 보호는 5단계의 main 보호로 끝났으므로 뺀다.

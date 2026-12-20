@@ -19,7 +19,7 @@ MODULE_README = """# {name}
 | 담당 | 저장소 맨 위 `README.md`의 모듈 표에 적는다 |
 | 이 모듈이 부르는 모듈 | {depends} |
 | test | `{test}` (이 폴더에서 실행) |
-| branch | `{name}/<작업>`. 이 폴더 밖과, 이 폴더 안의 하위 모듈 폴더는 바꾸지 않는다 |
+| branch | `{name}`. 이 폴더 밖과, 이 폴더 안의 하위 모듈 폴더는 바꾸지 않는다 |
 
 ## 연결 방법
 
@@ -37,6 +37,24 @@ def test_module_has_its_own_requirements():
 def module(name, path="", role="", owner="", depends=(), test=""):
     return {"name": name, "path": (path or name).strip("/"), "role": role, "owner": owner,
             "depends": list(depends), "test": test or PY_TEST}
+
+
+def default_path(name, mods):
+    """폴더를 적지 않은 모듈의 폴더를 반환한다. 이름만으로 정할 수 없으면 빈 값을 반환한다."""
+    # core_login은 core 모듈 안의 login 폴더다. web_src_page1은 web/src/page1인지 web/src_page1인지 알 수 없다
+    up = max((m for m in mods if name.startswith(m["name"] + "_")), key=lambda m: len(m["name"]), default=None)
+    rest = name[len(up["name"]) + 1:] if up else name
+    return name if not up else "" if "_" in rest else f"{up['path']}/{rest}"
+
+
+def name_problems(m):
+    """모듈 이름을 branch 이름으로 쓸 수 없는 이유를 반환한다."""
+    n, want, out = m["name"], m["path"].replace("/", "_"), []
+    if re.match(r"(shared|restore|release)_", n) or re.search(r"_release_v?\d", n):
+        out.append(f"모듈 이름 {n!r}: shared_, restore_, release_로 시작하거나 _release_<버전>이 들어가면 다른 branch와 구별할 수 없다")
+    if n != want:
+        out.append(f"모듈 이름은 폴더 경로의 /를 _로 바꾼 것이다: {m['path']}/ -> {want} (지금 {n})")
+    return out
 
 
 def problems(mods):
