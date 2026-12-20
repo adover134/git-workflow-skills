@@ -46,7 +46,7 @@ def repo(tmp_path, home):
 def plugin(tmp_path):
     """고쳐도 되는 plugin 복사본."""
     path = tmp_path / "plugin"
-    for name in (".claude-plugin", "lib", "skills"):
+    for name in (".claude-plugin", "hooks", "lib", "skills"):
         shutil.copytree(ROOT / name, path / name, ignore=shutil.ignore_patterns("__pycache__"))
     return path
 

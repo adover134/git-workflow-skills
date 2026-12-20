@@ -7,7 +7,7 @@ argument-hint: "[무엇을 어떻게 바꿀지 | list | forget <파일>]"
 
 `/git-workflow:setup-project`는 이 plugin이 넣은 파일이 원본과 다르면 되돌린다. 일부러 고친 것인지 위변조인지 알 수 없기 때문이다. 일부러 고칠 때는 이 skill로 고치고 등록한다.
 
-등록은 저장소가 아니라 내 컴퓨터의 `~/.claude/git-workflow/`에 남는다. 저장소의 파일을 바꿔서는 등록을 꾸밀 수 없다. 다른 컴퓨터에는 등록이 없으므로, `setup-project`는 늘 같은 컴퓨터에서 부른다.
+등록은 저장소가 아니라 내 컴퓨터의 `~/.claude/git-workflow/`에 남는다. 저장소의 파일을 바꿔서는 등록을 꾸밀 수 없다. 다른 컴퓨터에는 등록이 없다. 컴퓨터를 바꿀 때는 이 저장소의 폴더(`list`의 출력 맨 끝에 위치가 나온다)를 새 컴퓨터의 같은 위치로 복사한다.
 
 script: `python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py"` (아래에서 `<skill>/install.py`). ✋ 표시가 있는 단계에서는 멈추고 승인을 받는다.
 

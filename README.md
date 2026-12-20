@@ -30,14 +30,14 @@ Claude Code에서 git 작업 규칙을 새 프로젝트에 넣는 skill 모음�
 claude plugin update git-workflow@git-workflow-skills
 ```
 
-업데이트한 뒤 Claude Code 세션을 새로 연다. plugin의 파일이 빠졌거나 깨졌으면 업데이트로는 고쳐지지 않으므로 지우고 다시 설치한다.
+업데이트한 뒤 Claude Code 세션을 새로 연다. 자동으로 업데이트하려면 세션에서 `/plugin`을 열고 **Marketplaces**에서 `git-workflow-skills`의 자동 업데이트를 켠다(기본은 꺼짐). plugin의 파일이 빠졌거나 깨졌으면 업데이트로는 고쳐지지 않으므로 지우고 다시 설치한다.
 
 ```
 claude plugin uninstall git-workflow@git-workflow-skills
 claude plugin install git-workflow@git-workflow-skills
 ```
 
-**이미 설정한 저장소**: plugin을 업데이트해도 저장소에 넣은 파일은 그대로다. 그 저장소에서 `/git-workflow:setup-project`를 부른다.
+**이미 설정한 저장소**: plugin을 업데이트해도 저장소에 넣은 파일은 그대로다. 그 저장소에서 세션을 열면 버전이 다르다고 한 번 알린다. `/git-workflow:setup-project`를 부르면 맞춘다.
 
 **파일이 망가지거나 누가 바꾼 저장소**: 버전이 같아도 `/git-workflow:setup-project`를 부른다. 원본과 다른 것을 되돌리고, 바꾸기 전의 파일은 `~/.claude/git-workflow/`에 저장한다. 위변조인지는 묻지 않는다. 일부러 고치려면 `/git-workflow:customize`로 고친다.
 
