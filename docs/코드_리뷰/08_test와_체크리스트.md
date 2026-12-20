@@ -49,7 +49,7 @@ python3 -m pytest tests -q
 - [ ] 위의 두 묶음이 모두 통과한다.
 - [ ] 동작이 바뀌었으면 그것을 확인하는 test가 함께 들어 있다. 고치기 전 code에서는 그 test가 실패한다.
 - [ ] 새 `import`가 표준 라이브러리다.
-- [ ] `plugin.json`의 버전을 올렸다.
+- [ ] `plugin.json`의 버전을 올렸다. main에 올린 뒤 그 commit에 tag `v<버전>`을 붙여 push한다.
 - [ ] 함수, 메소드, class의 docstring은 하는 일을 한 줄로 적었다(`~한다.`, class는 명사). 이유는 그 code 옆의 주석에, 사용법은 [11](11_명령_사용법.md)에 적는다. 파일 맨 위에는 docstring을 쓰지 않는다.
 - [ ] 동작이 바뀌었으면 `SKILL.md`, `README.md`의 설명도 바꿨다.
 - [ ] 비밀값이나 개인 이메일이 없다. plugin 저장소는 public이다.
