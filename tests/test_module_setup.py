@@ -7,6 +7,9 @@ from pathlib import Path
 import pytest
 
 PLUGIN = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PLUGIN / "skills/setup-module-branches/templates/member"))
+import skeleton  # noqa: E402
+
 INSTALL = PLUGIN / "skills/setup-module-branches/scripts/install.py"
 SPEC = {"modules": [{"name": "core", "role": "계산", "owner": "@a"}, {"name": "web", "role": "화면", "owner": "@b"}]}
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
@@ -178,3 +181,15 @@ def test_nobody_changes_a_release_branch(tmp_path):
     assert rules["bypass_actors"] == []
     assert {"type": "update"} in rules["rules"]
     assert {"type": "creation"} not in rules["rules"]
+
+
+def test_parent_module_test_skips_sub_module(tmp_path):
+    """상위 모듈의 기본 test가 하위 모듈의 test를 모으지 않는지 시험한다."""
+    for m in (skeleton.module("web", "web", "화면"), skeleton.module("web_page1", "web/page1", "첫 화면")):
+        for path, text in skeleton.module_files(m).items():
+            (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / path).write_text(text or "")
+    command = skeleton.PY_TEST.split(" && ")[1].replace("python", sys.executable, 1)
+    r = subprocess.run(command, shell=True, cwd=tmp_path / "web", capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout
+    assert "1 passed" in r.stdout

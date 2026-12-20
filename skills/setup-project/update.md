@@ -47,6 +47,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py"` (아래에
    - `pr.yml`과 `review.py`가 함께 바뀌었으면 이 PR의 `ai-review`만 실패할 수 있다고 알린다. PR에서는 새 `pr.yml`이 main의 이전 `review.py`를 부르기 때문이다. 필수 검사가 아니라 merge를 막지 않고, merge한 뒤의 PR부터는 맞는 짝으로 돈다.
    - 원격 main의 `guard.sh`나 `.github/workflows/`가 망가져 있었으면, 이 PR을 merge하기 전까지 GitHub의 `guard`와 `.git/hooks/pre-push`는 망가진 main의 것을 써서 막지 못한다고 알린다. 이 PR을 가장 먼저 merge하고, 그 뒤에 `python3 .claude/module/setup.py refresh`를 실행한다. 망가진 동안 merge된 PR이 있으면 모듈 경계를 넘었는지 다시 본다.
    - 0.26.5 이하에서 올렸으면 branch 이름 규칙이 바뀌었다고 알린다. `<모듈>/<작업>`은 막히고 `<모듈>` 하나만 쓴다. 이 PR을 merge하기 전에 열려 있는 `<모듈>/<작업>`, `shared/<작업>` PR을 먼저 merge한다. 남은 `<모듈>/<작업>` branch가 있으면 git이 `<모듈>` branch를 만들지 못하므로 목록을 보이고, 이름을 바꾸거나 지울지 묻는다. 이미 있는 모듈의 이름은 바꾸지 않아도 된다. `git_guard.py`의 `RELEASE_PREFIX`가 `release/`이면 `setup-release`의 처음 설치하는 명령을 같은 인자에 release prefix만 `release_`로 바꿔 다시 실행한다.
+   - 0.26.5 이하에서 올렸고 모듈 표의 test 칸에 이전 기본값(`… && python -m pytest`)이 남아 있으면, 하위 모듈을 더할 때 상위 모듈의 test가 하위 모듈의 test까지 모아 실패한다고 알린다. `python -m pytest tests`로 바꿀지 묻고 ✋, 바꾸면 `README.md`도 이 PR에 넣는다. test를 `tests/` 밖에도 둔 모듈은 그 폴더도 적는다.
    - 모듈 저장소의 팀원은 그 밖에 할 일이 없다. PR이 merge되면 다음 세션을 열 때 push 전 검사가 main에 맞춰진다.
 
 하지 않는 것: push, PR merge, 모듈 폴더의 파일 바꾸기.

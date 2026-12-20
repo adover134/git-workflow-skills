@@ -5,7 +5,8 @@ import sys
 
 TABLE_HEAD = "| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 TABLE_RULE = "|---|---|---|---|---|---|"
-PY_TEST = "pip install -r requirements.txt pytest && python -m pytest"
+# tests를 빼면 하위 모듈의 test까지 모아, 이름이 같은 test_layout.py끼리 충돌한다
+PY_TEST = "pip install -r requirements.txt pytest && python -m pytest tests"
 NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "backup", "docs", "data", "models"}
 NAME = r"[A-Za-z0-9][A-Za-z0-9_.-]*"
 
