@@ -106,9 +106,12 @@ def hooks_path():
 
 
 def put(path, body, overwrite=False):
-    """같은 내용이면 False. 다르면 overwrite일 때만 바꾸고 True."""
+    """같은 내용이면 False. 다르면 overwrite일 때만 바꾸고 True. 실행 권한이 빠졌으면 git이 건너뛰므로 다시 준다."""
     if path.exists() and path.read_text() == body:
-        return False
+        if path.stat().st_mode & stat.S_IXUSR:
+            return False
+        path.chmod(path.stat().st_mode | stat.S_IXUSR)
+        return True
     if path.exists() and not overwrite:
         sys.exit(f"{path}가 이미 있고 저장소의 것과 다릅니다. 내용을 비교해 합칩니다")
     path.parent.mkdir(exist_ok=True)

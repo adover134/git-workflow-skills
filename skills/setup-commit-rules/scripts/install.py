@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
-from installer import Install, add_hook, flag, saved_args  # noqa: E402
+from installer import Install, flag, saved_args  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1] / "templates"
 CMD = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/commit_reminder.py"'
@@ -39,8 +39,8 @@ def plan(kinds, work):
 
 
 def merge(settings):
-    return [f"{event} hook" for event in ("UserPromptSubmit", "PostToolUse", "Stop")
-            if add_hook(settings, event, CMD, timeout=15, **({"matcher": "Edit|Write|NotebookEdit"} if event == "PostToolUse" else {}))]
+    for event, matcher in (("UserPromptSubmit", None), ("PostToolUse", "Edit|Write|NotebookEdit"), ("Stop", None)):
+        settings.hook(event, CMD, matcher=matcher, timeout=15)
 
 
 def check(repo):

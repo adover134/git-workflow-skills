@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
-from installer import Install, add_hook, flag, saved_args  # noqa: E402
+from installer import Install, flag, saved_args  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1] / "templates"
 HOOK_CMD = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/git_guard.py"'
@@ -67,11 +67,9 @@ def plan(work, prefix, prep, version_files, changelog):
 
 def merge(keep_ship):
     def into(settings):
-        added = ["PreToolUse hook"] if add_hook(settings, "PreToolUse", HOOK_CMD, matcher="Bash") else []
-        if not keep_ship and SHIP_OFF not in settings.get("env", {}):
-            settings.setdefault("env", {})[SHIP_OFF] = "1"
-            added.append(f"env {SHIP_OFF}=1")
-        return added
+        settings.hook("PreToolUse", HOOK_CMD, matcher="Bash")
+        if not keep_ship:
+            settings.env(SHIP_OFF, "1")
     return into
 
 

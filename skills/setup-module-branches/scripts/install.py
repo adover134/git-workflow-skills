@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parents[1] / "templates"
 IGNORE = [".env", ".venv/", "data/", "models/", ".claude/settings.local.json", "__pycache__/", ".pytest_cache/"]
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(HERE / "member"))
-from installer import Install, add_hook, saved, write  # noqa: E402
+from installer import Install, saved, write  # noqa: E402
 from skeleton import PY_TEST, module, module_files, problems, read_table, table_section  # noqa: E402
 
 
@@ -110,7 +110,7 @@ SESSION_CMD = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/module_session.py"'
 
 
 def merge(settings):
-    return ["SessionStart hook"] if add_hook(settings, "SessionStart", SESSION_CMD, timeout=15) else []
+    settings.hook("SessionStart", SESSION_CMD, timeout=15)
 
 
 def new_module_files(repo, spec):
@@ -136,7 +136,8 @@ def gitignore_lines(repo):
 def install(repo, spec, with_pr, argv, update):
     modules = {} if update else new_module_files(repo, spec)
     job = Install(repo, "setup-module-branches", {"with_pr": with_pr}, common_files(with_pr), merge,
-                  text("claude_section.md"), argv, executable=("guard.sh",))
+                  text("claude_section.md"), argv, executable=("guard.sh",),
+                  filled=claude_section({"name": "{{모듈}}", "path": "{{폴더}}"}))
     if job.dry and not update:
         print(tree(spec, with_pr) + "\n")
     for name in modules:

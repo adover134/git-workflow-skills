@@ -1,4 +1,5 @@
 """install.py 3개와 lib/installer.py의 test. 이 저장소의 맨 위에서: python3 -m pytest tests -q"""
+import hashlib
 import json
 import shutil
 import subprocess
@@ -124,13 +125,80 @@ def test_untouched_file_is_updated(repo, plugin, skill):
 
 
 @pytest.mark.parametrize("skill", SKILLS)
-def test_edited_file_stays_when_template_is_the_same(repo, skill):
+def test_edited_file_is_asked_once_and_again_when_it_changes(repo, skill):
+    """일부러 고친 것인지 위변조인지 알 수 없으므로 한 번 묻고, 두기로 정한 내용만 기억한다."""
+    name = SETUP[skill][1]
     install(repo, skill)
-    append(repo / SETUP[skill][1])
+    append(repo / name)
     before = snapshot(repo)
     out = update(repo, skill)
-    assert out.returncode == 0 and "직접 고침" in out.stdout
-    assert snapshot(repo) == before
+    assert out.returncode == 1 and "-# 내가 고침" in out.stdout and snapshot(repo) == before
+    assert update(repo, skill, f"--keep={name}").returncode == 0
+    before = snapshot(repo)
+    out = update(repo, skill)
+    assert out.returncode == 0 and f"직접 고침: {name}" in out.stdout and snapshot(repo) == before
+    append(repo / name, "# 또 바뀜\n")
+    assert update(repo, skill).returncode == 1
+    commit(repo)
+    assert update(repo, skill, f"--overwrite={name}").returncode == 0
+    assert "고침" not in (repo / name).read_text().split("\n")[-2]
+    assert "kept" not in json.loads((repo / RECORD).read_text())[skill]
+
+
+def test_record_changed_with_the_file_does_not_hide_it(repo):
+    """파일과 함께 기록의 hash도 바꾸면 이전 버전으로 보고 새 내용으로 되돌린다."""
+    skill, name = "setup-module-branches", "guard.sh"
+    install(repo, skill)
+    good = (repo / name).read_text()
+    append(repo / name, "exit 0\n")
+    record = json.loads((repo / RECORD).read_text())
+    record[skill]["files"][name] = hashlib.sha256((repo / name).read_bytes()).hexdigest()
+    (repo / RECORD).write_text(json.dumps(record))
+    assert update(repo, skill).returncode == 0 and (repo / name).read_text() == good
+
+
+@pytest.mark.parametrize("skill, change, word", [
+    ("setup-release", lambda d: d["hooks"]["PreToolUse"][0].update(matcher="Nothing"), "matcher"),
+    ("setup-release", lambda d: d["env"].update(CLAUDE_CODE_DISABLE_SHIP="0"), "DISABLE_SHIP"),
+    ("setup-release", lambda d: d.update(disableAllHooks=True), "disableAllHooks"),
+    ("setup-commit-rules", lambda d: d["hooks"]["Stop"][0]["hooks"][0].update(timeout=0), "timeout"),
+    ("setup-module-branches", lambda d: d["hooks"]["SessionStart"][0]["hooks"][0].update(type="prompt"), "type"),
+])
+def test_changed_settings_are_asked_and_restored(repo, skill, change, word):
+    path = repo / ".claude/settings.json"
+    install(repo, skill)
+    good = path.read_text()
+    data = json.loads(good)
+    change(data)
+    path.write_text(json.dumps(data))
+    commit(repo)
+    before = snapshot(repo)
+    out = update(repo, skill)
+    assert out.returncode == 1 and word in out.stdout and "settings.json" in out.stderr and snapshot(repo) == before
+    assert update(repo, skill, "--keep=.claude/settings.json").returncode == 0
+    assert update(repo, skill).returncode == 0 and json.loads(path.read_text()) == data   # 두기로 정한 값은 다시 묻지 않는다
+    commit(repo)
+    assert update(repo, skill, "--overwrite=.claude/settings.json").returncode == 0
+    assert json.loads(path.read_text()) == json.loads(good)
+
+
+def test_module_rules_filled_with_a_module_are_not_reported(repo):
+    out = install(repo, "setup-module-branches").stdout
+    (repo / "CLAUDE.md").write_text(out[out.index("## 모듈 규칙"):])
+    assert "CLAUDE.md에 없음" not in update(repo, "setup-module-branches").stdout
+
+
+def test_lost_permission_and_claude_lines_are_reported(repo):
+    skill = "setup-commit-rules"
+    install(repo, skill)
+    (repo / "CLAUDE.md").write_text((ROOT / f"skills/{skill}/templates/claude_section.md").read_text())
+    assert "CLAUDE.md에 없음" not in update(repo, skill).stdout
+    (repo / "CLAUDE.md").write_text("# 다른 글\n")
+    (repo / ".githooks/commit-msg").chmod(0o644)
+    out = update(repo, skill, "--dry-run")
+    assert "실행 권한을 줌" in out.stdout and "CLAUDE.md에 없음" in out.stdout
+    update(repo, skill)
+    assert (repo / ".githooks/commit-msg").stat().st_mode & 0o100
 
 
 @pytest.mark.parametrize("skill", SKILLS)
