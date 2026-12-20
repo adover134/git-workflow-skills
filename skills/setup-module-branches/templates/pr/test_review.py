@@ -1,4 +1,3 @@
-"""review.py가 AI에 보낼 파일을 고르는 방식의 test. AI는 부르지 않는다."""
 import io
 import sys
 from pathlib import Path

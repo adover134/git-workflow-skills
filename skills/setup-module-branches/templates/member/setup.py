@@ -1,24 +1,3 @@
-"""팀원 설정. 내 모듈을 정하고, 그 모듈 밖을 바꾸지 못하게 한다.
-
-담당은 README의 모듈 표에 적는 PR(claim)이 main에 merge되어야 확정된다. 그 뒤의 설정(setup)은 내 clone에만 남는다.
-
-모듈 목록은 README의 모듈 표에 있다(모듈 이름, 폴더, 부르는 모듈, test). 하위 모듈의 폴더는 상위 모듈에 속하지 않는다.
-
-사용(저장소 맨 위에서):
-  python3 .claude/module/setup.py modules                 main의 모듈 목록과 담당
-  python3 .claude/module/setup.py claim <모듈>=@아이디 [<모듈>=@아이디...] [--replace]
-        shared/claim-<모듈> branch에서 모듈 표의 담당 칸을 채운다(commit하지 않음). 이미 다른 담당이 있으면 멈추고, --replace면 바꾼다.
-        두 사람이 맞바꿀 때는 한 번에 적는다: claim core=@c web=@b --replace
-        다른 PR이 먼저 merge되어 충돌하면 같은 명령을 다시 한다. 그 branch를 최신 main에 맞춘다
-  python3 .claude/module/setup.py setup <모듈> [<모듈>...]  push 전 검사, 다른 모듈 수정 금지, 내 모듈 기록(여러 개 맡을 수 있다)
-  python3 .claude/module/setup.py sparse                  내 모듈, 내가 부르는 모듈, 그 상위 모듈, 공통 폴더만 펼친다
-  python3 .claude/module/setup.py branch [<모듈>] <작업>   최신 main에서 <모듈>/<작업> branch를 만든다(맡은 모듈이 하나면 <모듈> 생략)
-  python3 .claude/module/setup.py status                  내 모듈과 설정 상태
-  python3 .claude/module/setup.py refresh                 main에 맞춰 금지 규칙, hook, 펼친 폴더를 고친다(세션 시작 hook이 부른다)
-  python3 .claude/module/setup.py add <모듈> "<하는 일>" [--owner 담당] [--depends a,b] [--path 폴더] [--test "명령"]
-        shared/add-<모듈> branch에 새 모듈을 만든다(commit하지 않음). --path 기본값은 <모듈>, --test 기본값은 pytest.
-        --test가 pytest가 아니면 <폴더>/README.md만 만든다. 하위 모듈은 --path web/src/pages/page3처럼 상위 모듈 안에 둔다
-"""
 import argparse
 import json
 import re
@@ -38,6 +17,16 @@ MANAGED = GIT_DIR / "module-deny"    # 이 script가 settings.local.json에 넣�
 COMMON_DIRS = [".github", "tests", "docs", ".claude"]   # 펼칠 공통 폴더(main에 있는 것만)
 EXTRA_DENY = ["Bash(git push * --force*)", "Bash(git push -f*)", "Bash(git push *--no-verify*)"]
 ASK = ["Bash(rm *)", "Bash(git rm *)", "Bash(git merge *)"]
+USAGE = """사용(저장소 맨 위에서): python3 .claude/module/setup.py <명령>
+  modules
+  claim <모듈>=@아이디 [<모듈>=@아이디 ...] [--replace]
+  setup <모듈> [<모듈> ...]
+  sparse
+  branch [<모듈>] <작업>
+  status
+  refresh
+  add <모듈> "<하는 일>" [--owner 담당] [--depends a,b] [--path 폴더] [--test "명령"]
+"""
 
 
 def git(*args, check=True):
@@ -48,7 +37,7 @@ def git(*args, check=True):
 
 
 def modules(fetch=True):
-    """main의 모듈 목록(README의 모듈 표. 없으면 맨 위 폴더)."""
+    """main의 모듈 목록을 반환한다."""
     if fetch:
         git("fetch", "-q", "origin", "main")
     return modules_of(git("show", "origin/main:README.md", check=False),
@@ -64,7 +53,7 @@ def main_dirs():
 
 
 def mine():
-    """맡은 모듈 이름 목록."""
+    """맡은 모듈의 이름을 반환한다."""
     if not MINE.exists():
         return []
     return [line.split("\t")[0] for line in MINE.read_text().splitlines() if line.strip()]
@@ -76,7 +65,8 @@ def write_mine(names, mods):
 
 
 def deny_rules(names, mods, files):
-    """내 모듈이 아닌 모듈의 파일을 막는 Edit 규칙. 폴더 안이 모두 남의 것이면 폴더 하나로 줄인다."""
+    """남의 모듈을 막는 Edit 규칙을 반환한다."""
+    # 폴더 안이 모두 남의 것이면 폴더 하나로 줄인다
     def others(f):
         o = owner(f, mods)
         return o is not None and o["name"] not in names
@@ -106,7 +96,8 @@ def hooks_path():
 
 
 def put(path, body, overwrite=False):
-    """같은 내용이면 False. 다르면 overwrite일 때만 바꾸고 True. 실행 권한이 빠졌으면 git이 건너뛰므로 다시 준다."""
+    """hook 파일을 쓴다. 바뀌었으면 True를 반환한다."""
+    # 실행 권한이 빠진 hook은 git이 건너뛰므로 내용이 같아도 권한을 다시 준다
     if path.exists() and path.read_text() == body:
         if path.stat().st_mode & stat.S_IXUSR:
             return False
@@ -121,8 +112,8 @@ def put(path, body, overwrite=False):
 
 
 def install_hook(overwrite=False):
-    """push 전 검사를 .git/hooks에 복사한다. commit 규칙의 hook(.githooks/)도 함께 복사하고 core.hooksPath를 끈다.
-    core.hooksPath=.githooks는 sparse checkout이나 .githooks가 없는 branch에서 아무 말 없이 hook을 건너뛴다."""
+    """push 전 검사와 .githooks/의 hook을 .git/hooks에 복사한다."""
+    # core.hooksPath=.githooks는 sparse checkout이나 .githooks가 없는 branch에서 아무 말 없이 hook을 건너뛰므로 끈다
     hp = hooks_path()
     if hp not in ("", ".githooks"):
         sys.exit(f"core.hooksPath가 {hp}라 .git/hooks의 hook이 돌지 않습니다. 팀장과 정합니다")
@@ -139,7 +130,7 @@ def install_hook(overwrite=False):
 
 
 def write_settings(names, mods):
-    """다른 모듈 수정 금지 규칙을 main에 맞춘다. 바뀌었으면 True. 사용자가 더한 규칙은 뒤에 그대로 둔다."""
+    """다른 모듈 수정 금지 규칙을 main에 맞춘다. 바뀌었으면 True를 반환한다."""
     path = ROOT / ".claude" / "settings.local.json"
     before = path.read_text() if path.exists() else ""
     data = json.loads(before) if before else {}
@@ -163,8 +154,8 @@ def write_settings(names, mods):
 
 
 def sparse_targets(names, mods, dirs):
-    """펼칠 폴더(cone mode). 보일 모듈의 폴더를 펼치되, 그 안의 숨길 하위 모듈 폴더는 빼고 나머지 폴더를 하나씩 적는다.
-    cone mode는 적은 폴더의 위 폴더에 바로 있는 파일을 늘 보여 준다."""
+    """sparse checkout으로 펼칠 폴더를 반환한다."""
+    # cone mode는 적은 폴더의 위 폴더에 바로 있는 파일을 늘 보여 준다. 숨길 하위 모듈이 든 폴더는 나머지 폴더를 하나씩 적는다
     show = needed_modules(names, mods)
     hidden = [m["path"] for m in mods if m["name"] not in show]
     have = set(dirs)
@@ -191,7 +182,7 @@ def sparse_on():
 
 
 def refresh():
-    """내 모듈이 정해진 clone에서 main의 모듈 표, guard.sh, .githooks/에 맞춰 설정을 고친다. 바뀐 것만 출력한다."""
+    """이 clone의 설정을 main에 맞춘다. 바뀐 것만 출력한다."""
     names = mine()
     if not names:
         return
@@ -223,7 +214,7 @@ def refresh():
 
 
 def add(argv):
-    """shared/add-<모듈> branch에 새 모듈의 뼈대와 README의 표 한 줄을 만든다."""
+    """새 모듈을 더하는 branch를 만든다."""
     p = argparse.ArgumentParser(prog="setup.py add")
     p.add_argument("name"), p.add_argument("role")
     p.add_argument("--owner", default=""), p.add_argument("--depends", default="")
@@ -265,7 +256,7 @@ def known(names, mods):
 
 
 def claim(argv):
-    """모듈 표의 담당 칸을 채우는 branch를 만든다. 이 PR이 merge되면 담당이 확정된다."""
+    """모듈 표의 담당 칸을 채우는 branch를 만든다."""
     p = argparse.ArgumentParser(prog="setup.py claim")
     p.add_argument("pairs", nargs="+", metavar="모듈=@아이디"), p.add_argument("--replace", action="store_true")
     a = p.parse_args(argv)
@@ -378,7 +369,7 @@ def main():
         return refresh()
     if len(args) >= 3 and args[0] == "add":
         return add(args[1:])
-    sys.exit(__doc__)
+    sys.exit(USAGE)
 
 
 if __name__ == "__main__":

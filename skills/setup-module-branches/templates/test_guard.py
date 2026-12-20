@@ -1,8 +1,3 @@
-"""guard.sh가 막을 것은 막고 통과시킬 것은 통과시키는지 확인한다.
-
-매 시험마다 임시 git 저장소를 만들고 branch를 바꿔 본다. README에 모듈 표가 없는 저장소(A/, B/, C/가 모듈)와
-표에 하위 모듈(web/ 안의 page1, page2)을 적은 저장소 두 가지다.
-"""
 import shutil
 import subprocess
 from pathlib import Path
@@ -27,7 +22,7 @@ def commit_all(repo, message):
 
 @pytest.fixture
 def repo(tmp_path):
-    """main에 A/, B/, C/와 맨 위 파일이 있는 저장소."""
+    """A/, B/, C/와 맨 위 파일이 있는 저장소를 만든다."""
     git(tmp_path, "init", "-q", "-b", "main")
     for folder in "ABC":
         (tmp_path / folder).mkdir()
@@ -42,13 +37,13 @@ def branch(repo, name):
 
 
 def guard(repo, name):
-    """CI와 같은 방식(인자 3개)으로 실행한다."""
+    """GitHub과 같은 방식(인자 3개)으로 실행한다."""
     return subprocess.run(["bash", str(GUARD), "main", "HEAD", name], cwd=repo,
                           env=ENV, capture_output=True, text=True)
 
 
 def on_main(repo, message, change):
-    """다른 개발자의 PR이 main에 merge된 상황을 만든다. 끝나면 원래 branch로 돌아간다."""
+    """다른 개발자의 PR이 main에 merge된 상황을 만든다."""
     here = git(repo, "branch", "--show-current").stdout.strip()
     git(repo, "switch", "-q", "main")
     change()
@@ -57,7 +52,7 @@ def on_main(repo, message, change):
 
 
 def pre_push(repo, lines):
-    """git push가 hook에 주는 입력을 흉내 낸다. origin은 repo 자신이다."""
+    """git push가 hook에 주는 입력을 흉내 낸다."""
     git(repo, "remote", "add", "origin", str(repo), check=False)
     return subprocess.run(["bash", str(GUARD)], cwd=repo, env=ENV, input=lines,
                           capture_output=True, text=True)
@@ -127,7 +122,8 @@ def test_deleting_subfolder_inside_own_folder_passes(repo):
 # --- 여러 개발자가 동시에 작업할 때 ---
 
 def others_merge_into_main(repo):
-    """A/login을 만든 뒤, 다른 개발자들이 B를 고치고 B 파일 21개를 지우고 D 모듈을 더했다."""
+    """A/login을 만든 뒤 main이 바뀐 상황을 만든다."""
+    # B를 고치고, B의 파일 21개를 지우고, D 모듈을 더한다
     for i in range(21):
         (repo / "B" / f"f{i}.py").write_text("\n")
     commit_all(repo, "B 파일 추가")
@@ -288,7 +284,7 @@ TABLE = "| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 
 
 def table(rows):
-    """README의 모듈 표. rows: [(이름, 폴더)]."""
+    """(이름, 폴더) 목록으로 모듈 표를 만든다."""
     body = "\n".join(f"| `{n}` | [`{p}/`]({p}/) | | | 없음 | `true` |" for n, p in rows)
     return f"# 시험\n\n## 모듈\n\n{TABLE}\n|---|---|---|---|---|---|\n{body}\n\n다음 절\n"
 
@@ -298,7 +294,7 @@ NESTED = [("web", "web"), ("page1", "web/src/pages/page1"), ("page2", "web/src/p
 
 @pytest.fixture
 def nested(tmp_path):
-    """web/(진입점) 안에 page1, page2가 하위 모듈로 있는 저장소."""
+    """web/ 안에 하위 모듈 page1, page2가 있는 저장소를 만든다."""
     git(tmp_path, "init", "-q", "-b", "main")
     for rel in ["web/src/App.tsx", "web/src/pages/page1/index.tsx",
                 "web/src/pages/page2/index.tsx", "B/code.py"]:

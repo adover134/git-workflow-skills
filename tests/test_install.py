@@ -1,4 +1,3 @@
-"""install.py 3개와 lib/installer.py의 test. 이 저장소의 맨 위에서: python3 -m pytest tests -q"""
 import hashlib
 import json
 import shutil
@@ -25,7 +24,7 @@ def git(repo, *args):
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    """내 컴퓨터의 기록을 두는 폴더."""
+    """내 컴퓨터의 기록을 임시 폴더에 둔다."""
     monkeypatch.setenv("GIT_WORKFLOW_HOME", str(tmp_path / "home"))
     return tmp_path / "home"
 
@@ -44,7 +43,7 @@ def repo(tmp_path, home):
 
 @pytest.fixture
 def plugin(tmp_path):
-    """고쳐도 되는 plugin 복사본."""
+    """고쳐도 되는 plugin 복사본을 만든다."""
     path = tmp_path / "plugin"
     for name in (".claude-plugin", "hooks", "lib", "skills"):
         shutil.copytree(ROOT / name, path / name, ignore=shutil.ignore_patterns("__pycache__"))
@@ -70,7 +69,7 @@ def update(repo, skill, *more, plugin=ROOT):
 
 
 def release_new(plugin, skill, version="99.0.0"):
-    """그 skill의 대표 파일의 template이 바뀐 새 버전."""
+    """대표 파일의 template이 바뀐 새 버전을 만든다."""
     meta = plugin / ".claude-plugin/plugin.json"
     meta.write_text(json.dumps({**json.loads(meta.read_text()), "version": version}))
     template = plugin / f"skills/{skill}/templates" / Path(SETUP[skill][1]).name
@@ -106,7 +105,7 @@ def test_second_run_changes_nothing(repo, skill):
 
 @pytest.mark.parametrize("skill", SKILLS)
 def test_failed_install_is_finished_by_running_again(repo, skill):
-    """파일 절반만 쓰고 멈춘 상태: 설치 기록과 settings.json이 없다."""
+    """파일 절반만 쓰고 멈춘 설치를 다시 실행해 끝낸다."""
     install(repo, skill)
     done = snapshot(repo)
     names = list(json.loads((repo / RECORD).read_text())[skill]["files"])
@@ -132,7 +131,7 @@ def test_untouched_file_is_updated(repo, plugin, skill):
 
 
 def test_record_changed_with_the_file_does_not_hide_it(repo):
-    """파일과 함께 기록의 hash도 바꾸면 이전 버전으로 보고 새 내용으로 되돌린다."""
+    """기록의 hash도 함께 바꾼 파일을 되돌린다."""
     skill, name = "setup-module-branches", "guard.sh"
     install(repo, skill)
     good = (repo / name).read_text()
@@ -163,7 +162,7 @@ def test_lost_permission_and_claude_lines_are_reported(repo):
 
 
 def test_kept_ship_expects_its_own_claude_line(repo):
-    """/ship을 켜 둔 저장소에 "껐다"는 줄이 빠졌다고 하지 않는다."""
+    """/ship을 켜 둔 저장소에 껐다는 줄을 요구하지 않는다."""
     assert install(repo, "setup-release", "--keep-ship").returncode == 0
     out = update(repo, "setup-release").stdout
     assert "확인 없이 commit하고 push할 수 있다" in out and "에서 껐다" not in out
@@ -230,7 +229,7 @@ def test_module_folders_are_left_to_their_owners(repo):
 
 
 def test_module_update_works_without_record(repo):
-    """모듈 구조는 기록이 없어도 파일과 README의 표로 알 수 있다."""
+    """기록이 없어도 파일과 모듈 표로 모듈 구조를 안다."""
     skill = "setup-module-branches"
     assert update(repo, skill).returncode == 1
     install(repo, skill)
@@ -246,7 +245,7 @@ def test_unknown_file_name_stops(repo, flag):
 
 
 def saved_files(home):
-    """되돌리기 전에 저장한 파일: {이름: 내용}."""
+    """되돌리기 전에 저장한 파일을 {이름: 내용}으로 반환한다."""
     return {str(p.relative_to(d)): p.read_text() for d in home.glob("*/replaced/*") for p in d.rglob("*") if p.is_file()}
 
 
@@ -264,7 +263,7 @@ def customize(repo, skill, name, text, plugin=ROOT, reason="길이 제한을 늘
 @pytest.mark.parametrize("committed", [True, False])
 @pytest.mark.parametrize("skill", SKILLS)
 def test_unregistered_change_is_restored_without_asking(repo, home, skill, committed):
-    """위변조인지 사용자에게 묻지 않는다. 원본으로 되돌리고 이전 내용은 저장한다."""
+    """등록하지 않은 변경은 묻지 않고 되돌리고, 이전 내용을 저장한다."""
     name = SETUP[skill][1]
     install(repo, skill)
     good = (repo / name).read_text()
@@ -281,7 +280,7 @@ def test_unregistered_change_is_restored_without_asking(repo, home, skill, commi
 
 @pytest.mark.parametrize("forge", ["hash", "kept", "null", "no file", "no skill", "no record"])
 def test_forged_record_does_not_hide_a_change(repo, forge):
-    """저장소의 기록을 어떻게 꾸며도 원본과 다른 파일은 되돌린다."""
+    """저장소의 기록을 꾸며도 원본과 다른 파일을 되돌린다."""
     skill, name = "setup-module-branches", "guard.sh"
     install(repo, skill)
     good = (repo / name).read_text()
@@ -425,7 +424,7 @@ def test_registered_claude_lines_are_not_reported(repo, home):
 
 
 def test_file_from_before_the_plugin_is_asked_at_first_install(repo, home):
-    """plugin이 쓴 적이 없는 파일은 사용자의 것이라 덮지 않는다."""
+    """plugin이 쓴 적이 없는 파일은 덮지 않는다."""
     skill, name = "setup-module-branches", "review.py"
     (repo / name).write_text("print('원래 있던 파일')\n")
     before = snapshot(repo)

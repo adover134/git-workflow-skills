@@ -1,8 +1,3 @@
-"""모듈 표와 모듈 하나의 뼈대. 팀장 설정(install.py), 팀원 설정(setup.py), test.yml이 함께 쓴다.
-
-모듈 목록은 README의 모듈 표 하나에만 있다. 표가 없으면 맨 위 폴더 하나가 모듈 하나다.
-  python3 .claude/module/skeleton.py matrix    test.yml의 matrix(JSON)를 출력한다(저장소 맨 위에서)
-"""
 import json
 import os
 import re
@@ -45,7 +40,7 @@ def module(name, path="", role="", owner="", depends=(), test=""):
 
 
 def problems(mods):
-    """모듈 목록의 잘못을 문장 목록으로 돌려준다. 비면 문제없음."""
+    """모듈 목록의 잘못을 문장 목록으로 반환한다."""
     out, names, paths = [], [m["name"] for m in mods], [m["path"] for m in mods]
     for m in mods:
         n, p = m["name"], m["path"]
@@ -66,8 +61,8 @@ def problems(mods):
 
 
 def module_files(m):
-    """{경로: 내용}. 내용이 None이면 빈 파일이고, 이미 있으면 그대로 둔다.
-    test가 기본(pytest)이면 Python 뼈대를, 아니면 README만 만든다(언어에 맞는 뼈대는 담당자가 만든다)."""
+    """모듈 하나의 뼈대를 {경로: 내용}으로 반환한다. 내용이 None이면 빈 파일이다."""
+    # test가 pytest가 아니면 README만 만든다. 언어에 맞는 뼈대는 담당자가 만든다
     p = m["path"]
     files = {f"{p}/README.md": MODULE_README.format(
         name=m["name"], path=p, role=m["role"], test=m["test"],
@@ -89,7 +84,7 @@ def table_section(mods):
 
 
 def read_table(readme):
-    """README의 모듈 표. 표가 없거나 읽을 줄이 없으면 None(guard.sh와 같다)."""
+    """README의 모듈 표를 읽는다. 읽을 표가 없으면 None을 반환한다."""
     lines = (readme or "").splitlines()
     if TABLE_HEAD not in lines:
         return None
@@ -107,7 +102,7 @@ def read_table(readme):
 
 
 def modules_of(readme, top_dirs):
-    """README의 모듈 표. 표가 없으면 맨 위 폴더 하나가 모듈 하나다."""
+    """모듈 목록을 반환한다. 표가 없으면 맨 위 폴더 하나를 모듈 하나로 본다."""
     table = read_table(readme)
     if table is not None:
         return table
@@ -115,7 +110,7 @@ def modules_of(readme, top_dirs):
 
 
 def add_readme_row(readme, row):
-    """README의 모듈 표 끝에 한 줄을 더한다. 표가 없으면 None."""
+    """모듈 표 끝에 한 줄을 더한다. 표가 없으면 None을 반환한다."""
     lines = readme.splitlines()
     if TABLE_HEAD not in lines:
         return None
@@ -127,7 +122,7 @@ def add_readme_row(readme, row):
 
 
 def set_owner(readme, name, who):
-    """README의 모듈 표에서 그 모듈의 담당 칸만 바꾼다."""
+    """모듈 표에서 담당 칸을 바꾼다."""
     lines = readme.splitlines()
     for i in range(lines.index(TABLE_HEAD) + 2, len(lines)):
         if not lines[i].startswith("|"):
@@ -144,13 +139,14 @@ def inside(path, folder):
 
 
 def owner(path, mods):
-    """그 경로를 가진 가장 깊은 모듈. 없으면 None(공통 파일)."""
+    """경로가 속한 가장 안쪽 모듈을 반환한다. 공통 파일이면 None을 반환한다."""
     hits = [m for m in mods if inside(path, m["path"])]
     return max(hits, key=lambda m: len(m["path"]), default=None)
 
 
 def needed_modules(names, mods):
-    """내 모듈, 내가 직접·간접으로 부르는 모듈, 그리고 그 모듈들을 담은 상위 모듈(빌드에 필요)."""
+    """내 모듈을 빌드하는 데 필요한 모듈의 이름을 반환한다."""
+    # 직접·간접으로 부르는 모듈과, 그 모듈들을 담은 상위 모듈까지 모은다
     by = {m["name"]: m for m in mods}
     seen, todo = [], [n for n in names if n in by]
     while todo:
@@ -169,6 +165,6 @@ def matrix(readme, top_dirs):
 
 if __name__ == "__main__":
     if sys.argv[1:] != ["matrix"]:
-        sys.exit(__doc__)
+        sys.exit("사용: python3 .claude/module/skeleton.py matrix")
     readme = open("README.md").read() if os.path.exists("README.md") else ""
     print(json.dumps(matrix(readme, [d for d in os.listdir(".") if os.path.isdir(d)]), ensure_ascii=False))

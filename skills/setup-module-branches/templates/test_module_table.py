@@ -1,8 +1,3 @@
-"""guard.sh와 .claude/module/skeleton.py가 README의 모듈 표를 같게 읽는지 확인한다.
-
-guard.sh(bash)는 PR을 막을 때, skeleton.py(Python)는 test.yml의 matrix, 팀원 설정, 모듈 추가에서 표를 읽는다.
-둘이 다르게 읽으면 guard가 막는 범위와 팀원의 설정이 어긋난다.
-"""
 import subprocess
 import sys
 from pathlib import Path

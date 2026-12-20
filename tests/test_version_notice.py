@@ -1,4 +1,3 @@
-"""hooks/version_notice.py의 test."""
 import json
 import os
 import shutil
@@ -13,7 +12,7 @@ SKILL = "setup-release"
 
 
 def start(repo, plugin):
-    """세션을 시작할 때처럼 hooks.json의 명령을 실행하고 알림을 돌려준다."""
+    """세션을 시작할 때처럼 hook을 실행하고 알림을 반환한다."""
     group = json.loads((ROOT / "hooks/hooks.json").read_text())["hooks"]["SessionStart"][0]
     out = subprocess.run(group["hooks"][0]["command"], shell=True, cwd=repo, capture_output=True, text=True,
                          env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(plugin), "CLAUDE_PROJECT_DIR": str(repo),

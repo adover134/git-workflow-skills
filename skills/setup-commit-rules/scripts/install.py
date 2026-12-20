@@ -1,18 +1,3 @@
-"""setup-commit-rules의 파일을 대상 저장소에 쓰거나 새 버전에 맞춘다. 원본과 다른 파일은 되돌리고, 등록한 내 설정은 남긴다(lib/installer.py).
-
-사용:
-  python3 install.py <저장소> <종류,종류,...> [--work=<작업 branch>] [--no-ci] [--dry-run]   파일 쓰기
-  python3 install.py --update <저장소> [--dry-run]           설치할 때의 인자로 지금 plugin 버전에 맞춘다
-  python3 install.py --check <저장소>                       CLAUDE.md의 종류 표와 commit-msg의 KINDS가 같은지 확인
-
-  처음 설치할 때 이름이 겹치는 파일은 --keep=<파일,...>(원래 것을 둠)이나 --overwrite=<파일,...>(plugin의 것으로)로 정한다
-  python3 install.py --update <저장소 경로>에 아래를 붙이면 그 일만 한다. /git-workflow:customize와 setup-project가 쓴다
-      --save=<파일,...> --reason="<이유>"   지금 파일을 내 설정으로 등록한다(없는 파일이면 두지 않는 것으로)
-      --apply=<파일,...>                    원본으로 맞춘 뒤, 등록한 내 설정을 합쳐 가져온다
-      --forget=<파일,...>                   등록을 지운다
-
---work가 없으면 지금 branch를 쓴다. --no-ci를 주면 GitHub Actions 검사를 넣지 않는다.
-"""
 import json
 import re
 import runpy
@@ -25,6 +10,13 @@ from installer import Install, flag, saved_args  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1] / "templates"
 CMD = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/commit_reminder.py"'
+USAGE = """사용:
+  python3 install.py <저장소> <종류,종류,...> [--work=<작업 branch>] [--no-ci] [--dry-run]
+  python3 install.py --update <저장소> [--dry-run]
+  python3 install.py --check <저장소>
+처음 설치할 때 이름이 겹치는 파일: --keep=<파일,...> 또는 --overwrite=<파일,...>
+내 설정(--update와 함께): --save=<파일,...> --reason="<이유>" | --apply=<파일,...> | --forget=<파일,...>
+"""
 
 
 def plan(kinds, work):
@@ -64,7 +56,7 @@ def main():
     args = [a for a in argv if not a.startswith("--")]
     update = "--update" in argv
     if len(args) != (1 if update else 2):
-        sys.exit(__doc__)
+        sys.exit(USAGE)
     repo = Path(args[0]).resolve()
     if not (repo / ".git").exists():
         sys.exit(f"git 저장소가 아닙니다: {repo}")

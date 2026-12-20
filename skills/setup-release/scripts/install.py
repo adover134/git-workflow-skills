@@ -1,20 +1,3 @@
-"""setup-release의 파일을 대상 저장소에 쓰거나 새 버전에 맞춘다. 원본과 다른 파일은 되돌리고, 등록한 내 설정은 남긴다(lib/installer.py).
-
-사용:
-  python3 install.py <저장소 경로> <작업 branch> <release prefix> <준비 단계 문장>
-      [--version-files=<파일,파일>] [--no-changelog] [--keep-ship] [--dry-run]
-  python3 install.py --update <저장소 경로> [--dry-run]    설치할 때의 인자로 지금 plugin 버전에 맞춘다
-  처음 설치할 때 이름이 겹치는 파일은 --keep=<파일,...>(원래 것을 둠)이나 --overwrite=<파일,...>(plugin의 것으로)로 정한다
-  python3 install.py --update <저장소 경로>에 아래를 붙이면 그 일만 한다. /git-workflow:customize와 setup-project가 쓴다
-      --save=<파일,...> --reason="<이유>"   지금 파일을 내 설정으로 등록한다(없는 파일이면 두지 않는 것으로)
-      --apply=<파일,...>                    원본으로 맞춘 뒤, 등록한 내 설정을 합쳐 가져온다
-      --forget=<파일,...>                   등록을 지운다
-
-내장 명령 `/ship`과 `/steward`는 push 질문 hook을 거치지 않으므로 settings.json의 env로 끈다.
---keep-ship을 주면 끄지 않는다.
---version-files에 적은 파일의 버전은 버전을 확정할 때 맞춘다. 주지 않으면 찾은 후보만 보인다.
---no-changelog를 주면 CHANGELOG 초안을 쓰지 않는다.
-"""
 import json
 import runpy
 import subprocess
@@ -29,6 +12,13 @@ HOOK_CMD = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/git_guard.py"'
 SHIP_OFF = "CLAUDE_CODE_DISABLE_SHIP"
 SHIP_KEPT_LINE = "- 내장 명령 `/ship`과 `/steward`는 위의 확인 없이 commit하고 push할 수 있다."   # --keep-ship일 때 CLAUDE.md의 줄
 VERSION_NAMES = ("package.json", "plugin.json", "pyproject.toml", "Cargo.toml", "__init__.py", "VERSION", "version.txt")
+USAGE = """사용:
+  python3 install.py <저장소> <작업 branch> <release prefix> <준비 단계 문장>
+      [--version-files=<파일,파일>] [--no-changelog] [--keep-ship] [--dry-run]
+  python3 install.py --update <저장소> [--dry-run]
+처음 설치할 때 이름이 겹치는 파일: --keep=<파일,...> 또는 --overwrite=<파일,...>
+내 설정(--update와 함께): --save=<파일,...> --reason="<이유>" | --apply=<파일,...> | --forget=<파일,...>
+"""
 
 
 def fill(text, values):
@@ -38,7 +28,7 @@ def fill(text, values):
 
 
 def version_candidates(repo):
-    """git이 추적하는 파일 중 버전이 적힌 것: {파일: 버전}."""
+    """버전이 적힌 파일을 찾아 {파일: 버전}으로 반환한다."""
     span_of = runpy.run_path(str(HERE / "release.py"), run_name="release")["version_span"]
     out = {}
     for name in subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True, check=True).stdout.split("\0"):
@@ -71,7 +61,7 @@ def plan(work, prefix, prep, version_files, changelog):
 
 
 def section_for(section, keep_ship):
-    """이 저장소의 CLAUDE.md에 있어야 하는 절. /ship을 켜 두면 껐다는 줄을 바꾼다."""
+    """이 저장소의 CLAUDE.md에 있어야 하는 절을 반환한다."""
     return "\n".join(SHIP_KEPT_LINE if keep_ship and SHIP_OFF in line else line for line in section.splitlines())
 
 
@@ -88,7 +78,7 @@ def main():
     args = [a for a in argv if not a.startswith("--")]
     update = "--update" in argv
     if len(args) != (1 if update else 4):
-        sys.exit(__doc__)
+        sys.exit(USAGE)
     repo = Path(args[0]).resolve()
     if not (repo / ".git").exists():
         sys.exit(f"git 저장소가 아닙니다: {repo}")

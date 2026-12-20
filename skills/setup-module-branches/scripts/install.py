@@ -1,19 +1,3 @@
-"""setup-module-branches의 파일을 쓰거나 새 버전에 맞춘다. 원본과 다른 파일은 되돌리고, 등록한 내 설정은 남긴다(lib/installer.py).
-
-사용:
-  python3 install.py lead   <저장소> <설계 파일.json> [--with-pr] [--dry-run]
-  python3 install.py --update <저장소> [--dry-run]        지금 plugin 버전에 맞춘다. 모듈 폴더는 건드리지 않는다
-  처음 설치할 때 이름이 겹치는 파일은 --keep=<파일,...>(원래 것을 둠)이나 --overwrite=<파일,...>(plugin의 것으로)로 정한다
-  python3 install.py --update <저장소 경로>에 아래를 붙이면 그 일만 한다. /git-workflow:customize와 setup-project가 쓴다
-      --save=<파일,...> --reason="<이유>"   지금 파일을 내 설정으로 등록한다(없는 파일이면 두지 않는 것으로)
-      --apply=<파일,...>                    원본으로 맞춘 뒤, 등록한 내 설정을 합쳐 가져온다
-      --forget=<파일,...>                   등록을 지운다
-  python3 install.py tree   <설계 파일.json>      만들 폴더 구조를 출력한다
-  python3 install.py ruleset [--with-pr] [--with-commit-names] [--approvals=N]   GitHub ruleset JSON을 출력한다(팀이면 N=1)
-  python3 install.py codeowners @팀장 [@승인담당자 ...]     .github/CODEOWNERS의 내용(모든 PR을 승인할 사람)
-  python3 install.py ruleset-approvers                    CODEOWNERS에 적힌 사람의 승인을 요구하는 ruleset JSON(저장소 관리자는 자기 PR을 승인 없이 merge할 수 있다)
-  python3 install.py ruleset-backup                       backup/*의 삭제와 force push를 막는 ruleset JSON
-"""
 import json
 import re
 import sys
@@ -21,6 +5,20 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1] / "templates"
 IGNORE = [".env", ".venv/", "data/", "models/", ".claude/settings.local.json", "__pycache__/", ".pytest_cache/"]
+USAGE = """사용:
+  python3 install.py lead <저장소> <설계 파일.json> [--with-pr] [--dry-run]
+  python3 install.py --update <저장소> [--dry-run]
+  python3 install.py tree <설계 파일.json> [--with-pr]
+  python3 install.py ruleset [--with-pr] [--with-commit-names] [--approvals=N]
+  python3 install.py ruleset-approvers
+  python3 install.py ruleset-backup
+  python3 install.py codeowners @팀장 [@승인담당자 ...]
+처음 설치할 때 이름이 겹치는 파일: --keep=<파일,...> 또는 --overwrite=<파일,...>
+내 설정(--update와 함께): --save=<파일,...> --reason="<이유>" | --apply=<파일,...> | --forget=<파일,...>
+"""
+SPEC_FORMAT = """
+{"modules": [{"name", "role", "owner", "depends": [...], "path": 폴더(기본 name), "test": 명령(기본 pytest)}]}
+하위 모듈은 path를 상위 모듈 안에 둔다(예: {"name": "page1", "path": "web/src/pages/page1"})"""
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(HERE / "member"))
 from installer import Install, known_args, saved, write  # noqa: E402
@@ -32,15 +30,13 @@ def die(msg):
 
 
 def load_spec(path):
-    """설계 파일(`-`이면 stdin):
-    {"modules": [{"name", "role", "owner", "depends": [...], "path": 폴더(기본 name), "test": 명령(기본 pytest)}]}
-    하위 모듈은 path를 상위 모듈 안에 둔다(예: {"name": "page1", "path": "web/src/pages/page1"})."""
+    """설계 파일에서 모듈 목록을 읽는다. 경로가 -이면 stdin에서 읽는다."""
     try:
         text = sys.stdin.read() if path == "-" else Path(path).read_text()
         mods = [module(m["name"], m.get("path", ""), m.get("role", ""), m.get("owner", ""),
                        m.get("depends", []), m.get("test", "")) for m in json.loads(text)["modules"]]
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-        die(f"설계 파일을 읽지 못했습니다({e}). 형식: {load_spec.__doc__}")
+        die(f"설계 파일을 읽지 못했습니다({e}). 형식: {SPEC_FORMAT}")
     bad = problems(mods) + ([] if mods else ["모듈이 하나도 없습니다"])
     if bad:
         die("\n".join(bad))
@@ -118,8 +114,9 @@ def merge(settings):
 
 
 def new_module_files(repo, spec):
-    """모듈 폴더에 만들 파일. 이미 있는 파일은 담당자의 것이라 두고, 폴더에 파일이 있으면 .gitkeep도 넣지 않는다.
-    설치가 끝난 저장소(기록이 있음)에서는 폴더가 없는 모듈만 만든다. 담당자가 지운 파일을 되살리지 않는다."""
+    """새로 만들 모듈 파일을 {경로: 내용}으로 반환한다."""
+    # 이미 있는 파일은 담당자의 것이라 둔다. 설치가 끝난 저장소(기록이 있음)에서는 폴더가 없는 모듈만 만들어,
+    # 담당자가 지운 파일을 되살리지 않는다
     out, done = {}, saved(repo, "setup-module-branches")
     for m in spec:
         if done and (repo / m["path"]).is_dir():
@@ -166,7 +163,8 @@ def install(repo, spec, with_pr, argv, update):
 
 
 def update_modules(repo, argv):
-    """설치 기록이 없어도 된다. AI 리뷰를 넣었는지는 파일로, 모듈은 README의 모듈 표로 안다."""
+    """설치한 저장소를 지금 plugin 버전에 맞춘다."""
+    # 설치 기록이 없어도 된다. AI 리뷰를 넣었는지는 파일로, 모듈은 README의 모듈 표로 안다
     args = known_args(repo, "setup-module-branches")
     if not (repo / "guard.sh").exists() and args is None:
         die("setup-module-branches를 설치한 적이 없는 저장소입니다")
@@ -204,8 +202,9 @@ def codeowners(people):
 
 
 def approvers_ruleset():
-    """승인 규칙만 따로 둔다. 자기 PR은 승인할 수 없어 저장소 관리자(팀장)에게 예외를 주는데,
-    예외는 ruleset마다 걸리므로 "main 보호"의 guard와 test는 관리자도 건너뛰지 못한다."""
+    """승인 규칙의 ruleset JSON을 반환한다."""
+    # 자기 PR은 승인할 수 없어 저장소 관리자(팀장)에게 예외를 준다. 예외는 ruleset마다 걸리므로 따로 두어야
+    # "main 보호"의 guard와 test는 관리자도 건너뛰지 못한다
     return json.dumps({
         "name": "승인 담당자 승인",
         "target": "branch",
@@ -247,7 +246,7 @@ def main():
         return print(tree(load_spec(args[1]), with_pr))
     update = "--update" in argv and len(args) == 1
     if not update and not (args[:1] == ["lead"] and len(args) == 3):
-        die(__doc__)
+        die(USAGE)
     repo = Path(args[0 if update else 1]).resolve()
     if not (repo / ".git").exists():
         die(f"git 저장소 맨 위가 아닙니다: {repo}")

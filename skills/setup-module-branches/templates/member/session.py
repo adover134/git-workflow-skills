@@ -1,4 +1,3 @@
-"""SessionStart hook: 모듈별 저장소에서 내 모듈이 정해졌는지 Claude에게 알린다."""
 import json
 import subprocess
 import sys

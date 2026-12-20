@@ -1,9 +1,3 @@
-"""세션을 시작할 때, 저장소에 넣은 파일의 버전과 지금 plugin의 버전이 다르면 사용자에게 한 줄로 알린다.
-
-Claude Code의 plugin 업데이트는 plugin만 바꾸고 저장소의 파일은 바꾸지 않는다. 그래서 둘이 어긋난 것을 알릴 곳이 필요하다.
-알리기만 하고 저장소는 바꾸지 않는다. 같은 차이는 저장소마다 한 번만 알린다.
-이 plugin을 쓰지 않는 저장소와 읽지 못하는 기록에서는 아무 말도 하지 않는다. 기록의 점검은 setup-project가 한다.
-"""
 import json
 import os
 import re
@@ -15,7 +9,7 @@ from installer import RECORD, Store, numbers, plugin_version, write  # noqa: E40
 
 
 def notice(repo):
-    """(알릴 말, 저장소의 버전). 알릴 것이 없으면 None."""
+    """알릴 말과 저장소의 버전을 반환한다. 알릴 것이 없으면 None을 반환한다."""
     record = json.loads((repo / RECORD).read_text(encoding="utf-8"))
     versions = [e["version"] for e in record.values()]
     if not versions or not all(re.fullmatch(r"\d{1,6}(\.\d{1,6}){2}", v) for v in versions):

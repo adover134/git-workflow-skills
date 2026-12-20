@@ -1,4 +1,3 @@
-"""stdin으로 받은 변경 내용(diff)을 Ollama에 보내 리뷰를 출력한다. `--count`면 AI에 보낼 파일 수만 출력한다(0이면 부르지 않는다)."""
 import fnmatch, json, os, re, sys, time, urllib.request
 
 model = os.environ.get("MODEL", "gemma4:12b")
@@ -10,18 +9,18 @@ SKIP = ["*.lock", "package-lock.json", "pnpm-lock.yaml", "*.min.js", "*.min.css"
 
 
 def readable(path):
-    """git이 \\355\\225\\234처럼 적은 한글 경로를 되돌린다."""
+    """git이 8진수로 적은 한글 경로를 되돌린다."""
     return re.sub(r"(?:\\[0-7]{3})+", lambda m: bytes(int(x, 8) for x in m[0].split("\\")[1:]).decode("utf-8", "replace"), path)
 
 
 def split_files(diff):
-    """diff를 파일마다 나눈다. [(경로, 그 파일의 diff)]"""
+    """diff를 파일마다 나눠 (경로, diff)의 목록으로 반환한다."""
     parts = re.split(r"(?m)^(?=diff --git )", diff)
     return [(readable(re.match(r'diff --git .* "?b/(.+?)"?\r?\n', p).group(1)), p) for p in parts if p.startswith("diff --git ")]
 
 
 def pick(diff):
-    """리뷰할 파일과 뺀 파일의 경로로 나눈다."""
+    """리뷰할 파일과 뺀 파일로 나눈다."""
     files = split_files(diff)
     skipped = [f for f, _ in files if any(fnmatch.fnmatch(f.rsplit("/", 1)[-1], s) for s in SKIP)]
     return [(f, d) for f, d in files if f not in skipped], skipped
