@@ -42,7 +42,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - 하위 모듈을 두는 React 같은 진입점이면, router가 페이지 폴더를 자동으로 읽게(예: `import.meta.glob('./pages/*/index.tsx')`) 권한다. 페이지를 router 파일에 직접 import하면 페이지를 더할 때마다 진입점 담당의 PR이 필요하고, 페이지를 숨긴 clone에서 build가 깨진다.
 2. **확인**
    - 저장소 맨 위인지(`git rev-parse --show-toplevel`), git이 2.37 이상인지, `python3`와 `gh`가 있는지 본다.
-   - 원격이 GitHub인지(`gh repo view --json nameWithOwner,visibility,isPrivate`) 본다. 🔴 무료 계정의 private 저장소는 main 보호가 강제되지 않는다. 그렇다면 public으로 바꾸거나 Pro 계정에 두는 방법을 알리고, 이어서 할지 묻는다. 원격이 없으면 GitHub에 저장소를 만들지 묻는다.
+   - 원격이 GitHub인지(`gh repo view --json nameWithOwner,visibility,isPrivate`) 본다. 🔴 무료 계정의 private 저장소는 main 보호가 강제되지 않는다. 이 plugin은 무료 계정 기준이므로 public으로 바꿀지 묻는다. private으로 두면 검사가 merge를 막지 못하고 팀의 약속으로만 남는다는 것을 알리고, 이어서 할지 묻는다. 원격이 없으면 GitHub에 저장소를 만들지 묻는다.
    - 맨 위에 code 파일이 있으면 멈춘다. 모듈 폴더로 옮기는 일은 이 skill이 하지 않는다. 사용자와 따로 정한다.
    - 지금 branch가 main이면 `update-git-workflow` branch를 만들어 옮긴다(`git switch -c update-git-workflow`). 원격에 main이 없으면 main을 먼저 push한다. 설치한 것은 이 branch에 commit하고 9단계에서 PR로 main에 합친다.
    - `git status --short`가 비어 있지 않으면 목록을 보이고, 이어서 할지 묻는다.

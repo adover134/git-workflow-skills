@@ -1,6 +1,6 @@
 # git-workflow-skills
 
-Claude Code에서 git 작업 규칙을 새 프로젝트에 넣는 skill 모음이다.
+Claude Code에서 git 작업 규칙을 새 프로젝트에 넣는 skill 모음이다. GitHub 무료 계정의 public 저장소를 기준으로 한다.
 모든 skill은 사용자가 부를 때만 실행되고, 파일을 쓰기 전과 push, GitHub 설정 전에 멈추고 묻는다.
 
 ## 설치
