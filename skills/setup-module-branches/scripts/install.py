@@ -85,6 +85,7 @@ def tree(mods, with_pr):
              "├── tests/test_module_table.py  guard.sh와 skeleton.py가 모듈 표를 같게 읽는지",
              "├── .github/workflows/   guard.yml, test.yml(모듈 표를 읽어 모듈마다 test)" + (", pr.yml" if with_pr else ""),
              "├── .claude/skills/module-setup/  팀원용 skill(/module-setup). clone하면 함께 온다",
+             "├── .claude/skills/common-folder/ 팀장용 skill(/common-folder). 공용 폴더를 더한다",
              "├── .claude/module/setup.py       팀원 설정과 모듈 추가 script(skeleton.py와 함께)",
              "├── .claude/hooks/module_session.py  세션 시작 때 내 모듈을 알리거나 정하라고 알린다",
              "├── .claude/settings.json          세션 시작 hook 등록"]
@@ -135,6 +136,7 @@ def common_files(with_pr):
     files[".claude/module/skeleton.py"] = text("member/skeleton.py")
     files[".claude/hooks/module_session.py"] = text("member/session.py")
     files[".claude/skills/module-setup/SKILL.md"] = text("member/SKILL.md")
+    files[".claude/skills/common-folder/SKILL.md"] = text("member/common_folder_SKILL.md")
     if with_pr:
         files[".github/pull_request_template.md"] = text("pr/pull_request_template.md")
         files["review.py"] = text("pr/review.py")

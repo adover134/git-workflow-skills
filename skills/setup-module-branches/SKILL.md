@@ -94,7 +94,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - 팀원에게 전할 것: 저장소를 clone하고 그 폴더에서 Claude Code를 연다. Claude가 맡을 모듈을 묻고 팀장에게 보낼 요청을 만든다(plugin 설치는 필요 없다). 팀장이 `project` branch에서 적고 그 PR이 merge되면 담당이 확정된다.
    - 모듈마다 `README.md`의 "연결 방법"을 담당자가 채운다.
    - 확인 방법: 모듈 branch에서 다른 모듈 파일을 하나 바꿔 PR을 열면 `guard`가 막아야 한다. 자기 폴더만 바꾼 PR은 검사가 모두 통과해야 한다.
-   - 나중에 모듈이나 팀원이 늘면: 새 모듈은 팀장이 `/module-setup add <모듈>`로 `project` branch의 PR을 만든다(팀원은 팀장에게 요청한다)(뼈대와 모듈 표의 한 줄. `test.yml`은 모듈 표를 읽으므로 고치지 않는다). 새 팀원은 clone하고 `/module-setup`. 기존 팀원의 금지 목록은 다음 세션을 열 때 main에 맞춰진다.
+   - 나중에 모듈이나 팀원이 늘면: 새 모듈은 팀장이 `/module-setup add <모듈>`로 `project` branch의 PR을 만든다(팀원은 팀장에게 요청한다)(뼈대와 모듈 표의 한 줄. `test.yml`은 모듈 표를 읽으므로 고치지 않는다). 공용 폴더는 팀장이 `/common-folder <폴더>`로 더한다. 새 팀원은 clone하고 `/module-setup`. 기존 팀원의 금지 목록은 다음 세션을 열 때 main에 맞춰진다.
 12. **팀장의 모듈** ✋: 팀장도 모듈을 맡는지 묻는다. 맡으면 모듈 표에 담당으로 적혀 있는지 본다. 비어 있으면 `claim`으로 `project` branch에서 적고 PR부터 만든다. 적혀 있으면 `python3 .claude/module/setup.py setup <모듈>`을 실행하고, 모듈 branch를 만들지 묻는다(`python3 .claude/module/setup.py branch <모듈>`). 이후 팀장도 main이 아니라 `<모듈>` branch와 PR로 일한다.
 
 ## 이미 있는 파일

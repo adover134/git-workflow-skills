@@ -15,7 +15,9 @@ ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_outp
 GIT_DIR = Path(subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
 MINE = GIT_DIR / "module"            # 줄마다 "이름<TAB>폴더<TAB>담당"
 MANAGED = GIT_DIR / "module-deny"    # 이 script가 settings.local.json에 넣은 금지 규칙
-COMMON_DIRS = [".github", "tests", "docs", ".claude"]   # 펼칠 공통 폴더(main에 있는 것만)
+COMMON_DIRS = [".github", "tests", "docs", ".claude"]   # 펼칠 공통 폴더(main에 있는 것만). 공통 파일 목록의 폴더도 펼친다
+COMMON_LIST = "project/common_files"   # 공통 파일 목록(.gitignore 형식)
+CHECKS = ["guard.sh", "review.py", ".github", ".githooks", ".claude"]   # 검사 파일. guard.sh의 CHECKS와 같다
 PROJECT = "project"                  # 모듈 표와 모듈 추가, 삭제를 맡는 모듈. 팀장이 담당한다
 REQUEST = "담당 신청: {}"             # 담당이 빈 모듈을 맡으려는 팀원이 여는 issue의 제목
 EXTRA_DENY = ["Bash(git push * --force*)", "Bash(git push -f*)", "Bash(git push *--no-verify*)"]
@@ -29,6 +31,7 @@ USAGE = """사용(저장소 맨 위에서): python3 .claude/module/setup.py <명
   status
   refresh
   add <모듈> "<하는 일>" [--owner 담당] [--depends a,b] [--test "명령"]
+  common <폴더>
   remove <모듈> [<모듈> ...]
 """
 
@@ -190,7 +193,14 @@ def sparse_targets(names, mods, dirs):
         if m["name"] in show and m["path"] in have:
             out += [t for t in cover(m["path"]) if t not in out]
     top = {d for d in have if "/" not in d}
-    return out + [d for d in COMMON_DIRS if d in top]
+    return out + [d for d in COMMON_DIRS if d in top] + [d for d in listed_dirs() if d in have and d not in COMMON_DIRS]
+
+
+def listed_dirs():
+    """main의 공통 파일 목록에 폴더로 적힌 줄(와일드카드 없는 것)을 반환한다."""
+    lines = git("show", f"origin/main:{COMMON_LIST}", check=False).splitlines()
+    return [x.strip().strip("/") for x in lines
+            if x.strip().endswith("/") and not x.startswith(("#", "!")) and not any(c in x for c in "*?[\\")]
 
 
 def sparse_on():
@@ -265,6 +275,33 @@ def add(argv):
     print(f"branch {PROJECT} (원격의 {PROJECT}와 최신 main을 합침). commit하지 않았다")
     print("만든 것: " + ", ".join(module_files(new)))
     print(f"고친 것: {table.relative_to(ROOT)}의 모듈 표" if text else f"{TABLE_FILE}에 모듈 표가 없어 이 줄을 넣지 못했습니다: {readme_row(new)}")
+
+
+def common(folder):
+    """새 공용 폴더를 만들고 공통 파일 목록에 더하는 branch를 만든다."""
+    need_lead("공용 폴더 추가")
+    path = folder.strip().strip("/")
+    mods = modules()
+    if not re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", path) or ".." in path.split("/"):
+        sys.exit(f"폴더 이름은 영문, 숫자, ._-와 /만 씁니다: {folder}")
+    if path.split("/")[0] in CHECKS + [PROJECT] or path.startswith("."):
+        sys.exit(f"{path}/은 검사 파일이나 project의 자리라 공용 폴더로 쓸 수 없습니다")
+    if hit := [m["name"] for m in mods if inside(path, m["path"]) or inside(m["path"], path)]:
+        sys.exit(f"{path}/은 모듈 {', '.join(hit)}의 폴더와 겹칩니다. 공용 폴더는 모듈 밖에 만듭니다")
+    if subprocess.run(["git", "cat-file", "-e", f"origin/main:{path}"], cwd=ROOT, capture_output=True).returncode == 0:
+        sys.exit(f"{path}/은 main에 이미 있습니다. 목록에 더하는 것만이면 {COMMON_LIST}을 project branch에서 고칩니다")
+    to_project()
+    if sparse_on():
+        git("sparse-checkout", "add", path)
+    keep = ROOT / path / ".gitkeep"   # git은 빈 폴더를 담지 않는다
+    keep.parent.mkdir(parents=True, exist_ok=True)
+    keep.touch()
+    lst = ROOT / COMMON_LIST
+    text = lst.read_text() if lst.exists() else ""
+    if f"{path}/" not in text.splitlines():
+        lst.write_text(text + ("" if not text or text.endswith("\n") else "\n") + f"{path}/\n")
+    print(f"branch {PROJECT} (원격의 {PROJECT}와 최신 main을 합침). commit하지 않았다")
+    print(f"만든 것: {path}/.gitkeep. 고친 것: {COMMON_LIST}에 {path}/")
 
 
 def gh(*args):
@@ -479,6 +516,8 @@ def main():
         return status()
     if args == ["refresh"]:
         return refresh()
+    if len(args) == 2 and args[0] == "common":
+        return common(args[1])
     if len(args) >= 3 and args[0] == "add":
         return add(args[1:])
     if len(args) >= 2 and args[0] == "remove":

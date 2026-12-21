@@ -406,6 +406,12 @@ def test_project_branch_may_add_file_outside_list(listed):
     assert result.returncode == 0, result.stderr
 
 
+def test_project_branch_may_add_common_folder(listed):
+    (listed / "project" / "common_files").write_text(LIST + "assets/\n")
+    result = edit_on(listed, "project", ["assets/.gitkeep"])
+    assert result.returncode == 0, result.stderr
+
+
 def test_list_is_read_from_main(listed):
     branch(listed, "A")
     (listed / "project" / "common_files").write_text(LIST + "*\n")

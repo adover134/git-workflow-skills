@@ -262,6 +262,35 @@ def test_refresh_after_the_request_is_granted(repo, monkeypatch, given, moved):
     assert ("담당이 main에서 바뀌었습니다" in member(repo, "refresh").stdout) == moved
 
 
+def test_common_makes_the_folder_and_lists_it(repo):
+    member(repo, "common", "assets/")
+    assert current(repo) == "project" and (repo / "assets/.gitkeep").exists()
+    assert "assets/" in (repo / "project/common_files").read_text().splitlines()
+
+
+@pytest.mark.parametrize("folder, says", [("core/img", "모듈 core"), (".github/x", "검사 파일"), ("project", "검사 파일"),
+                                          ("tests", "이미 있습니다"), ("a/../b", "폴더 이름")])
+def test_common_refuses(repo, folder, says):
+    out = member(repo, "common", folder, check=False)
+    assert out.returncode == 1 and says in out.stderr
+
+
+def test_only_the_lead_adds_a_common_folder(repo, monkeypatch):
+    monkeypatch.setitem(ENV, "GH_ME", "bob")
+    out = member(repo, "common", "assets", check=False)
+    assert out.returncode == 1 and "팀장에게 요청합니다" in out.stderr
+
+
+def test_sparse_shows_listed_common_folders(repo):
+    member(repo, "common", "assets")
+    run(repo, "git", "add", "-A")
+    run(repo, "git", "commit", "-qm", "공용 폴더")
+    merge_pr(repo, "project")
+    member(repo, "branch")
+    member(repo, "sparse")
+    assert "assets" in run(repo, "git", "sparse-checkout", "list").stdout.split()
+
+
 def test_installer_adds_the_project_module(repo):
     assert "| `project` | @lead | `true` |" in (repo / "project/modules.md").read_text()
     assert "(project/modules.md)" in (repo / "README.md").read_text()
