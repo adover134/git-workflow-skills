@@ -70,7 +70,7 @@ argument-hint: "[모듈,...]"
      |---|---|
      | 1: `git tag -l 'v*'` | 비어 있으면 tag `v0.0.0` |
      | 1, 2, 3: `CLAUDE.md` | 그 skill의 절(`templates/claude_section.md`)이 없으면 더하기 |
-     | 3: `README.md` | 모듈 표가 없으면 더하기. `guard.sh`가 이 표로 모듈을 안다 |
+     | 3: `project/modules.md` | 모듈 표가 없으면 더하기. `guard.sh`가 이 모듈 표로 모듈을 안다 |
      | 3: `git ls-tree origin/main guard.sh` | 원격의 main에 없으면 `update-git-workflow`를 올리고 첫 설치 PR을 merge하기. 원격이 GitHub이면 main 보호까지 |
    - 아직 넣지 않은 skill이 있으면 이름과 하는 일을 보이고 넣을지 묻는다. 일부러 넣지 않은 저장소도 있으므로 답을 받기 전에는 넣지 않는다. 넣기로 한 것은 3\~5단계에서 그것에 해당하는 단계로 한다.
    - 인자 `$ARGUMENTS`에 모듈이 있고 `guard.sh`가 이미 있으면, 새 모듈은 `/module-setup add <모듈>`로 더한다고 알린다.

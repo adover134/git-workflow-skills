@@ -59,7 +59,7 @@ def table_path():
     """이 branch의 모듈 표 파일을 반환한다. 표가 없으면 멈춘다."""
     if (ROOT / TABLE_FILE).exists() and read_table((ROOT / TABLE_FILE).read_text()) is not None:
         return ROOT / TABLE_FILE
-    sys.exit(f"{TABLE_FILE}에 모듈 표가 없습니다. 표를 먼저 만듭니다")
+    sys.exit(f"{TABLE_FILE}에 모듈 표가 없습니다. 모듈 표를 먼저 만듭니다")
 
 
 def main_files():
@@ -242,7 +242,7 @@ def add(argv):
     mods = modules()
     new = module(a.name, a.owner, a.test, a.role, [d for d in a.depends.split(",") if d])
     if "/" in new["path"] and not main_table():
-        sys.exit(f"{TABLE_FILE}에 모듈 표가 없어 하위 모듈을 적을 곳이 없습니다. 표를 먼저 만듭니다")
+        sys.exit(f"{TABLE_FILE}에 모듈 표가 없어 하위 모듈을 적을 곳이 없습니다. 모듈 표를 먼저 만듭니다")
     bad = problems(mods + [new]) + name_problems(new) + folder_clash([new], main_dirs())
     if bad:
         sys.exit("\n".join(bad))
@@ -307,7 +307,7 @@ def claim(argv):
     who = dict(x.split("=") for x in a.pairs)
     mods = modules()
     if not main_table():
-        sys.exit(f"{TABLE_FILE}에 모듈 표가 없어 담당을 적을 곳이 없습니다. 표를 먼저 만듭니다")
+        sys.exit(f"{TABLE_FILE}에 모듈 표가 없어 담당을 적을 곳이 없습니다. 모듈 표를 먼저 만듭니다")
     todo = [m for m in known(list(who), mods) if m["owner"] != who[m["name"]]]
     if not todo:
         return print(f"main의 모듈 표에 이미 그렇게 적혀 있습니다: {', '.join(a.pairs)}. 담당은 setup <모듈>을 합니다")
@@ -325,11 +325,11 @@ def claim(argv):
 
 
 def remove(names):
-    """모듈의 폴더와 표의 줄을 지우는 branch를 만든다."""
+    """모듈 표의 해당 모듈의 줄과 그 폴더를 지우는 branch를 만든다."""
     need_lead("모듈 삭제")
     mods = modules()
     if not main_table():
-        sys.exit(f"{TABLE_FILE}에 모듈 표가 없습니다. 모듈 삭제는 표의 줄과 폴더를 함께 지우는 것이라 표가 있어야 합니다")
+        sys.exit(f"{TABLE_FILE}에 모듈 표가 없습니다. 모듈 삭제는 모듈 표의 해당 모듈의 줄과 폴더를 함께 지우는 것이라 모듈 표가 있어야 합니다")
     if PROJECT in names:
         sys.exit(f"{PROJECT} 모듈은 모듈 표를 맡으므로 지울 수 없습니다")
     gone = known(names, mods)

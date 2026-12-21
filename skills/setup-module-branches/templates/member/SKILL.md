@@ -39,7 +39,7 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
 담당을 처음 적거나 바꾸는 것은 팀장의 일이다. 팀원은 팀장에게 요청한다. 사용자가 팀장이 아니면 요청 한 줄만 만들어 주고 멈춘다.
 
 1. **확인** (묻고): 바꾸는 것이면 그 모듈에 merge되지 않은 작업이 있는지. 있으면 먼저 merge하거나, push해 두고 새 담당이 그 `<모듈>` branch를 이어받는다. 당사자의 신청이나 동의가 없어도 된다.
-2. **적기** (승인 받고): `python3 .claude/module/setup.py claim <모듈>=@<아이디> [<모듈>=@<아이디>...]`. 이미 다른 담당이 있으면 `--replace`를 붙인다. `project` branch로 옮겨 원격의 `project`와 최신 main을 합치고 표의 담당 칸을 고친다. 여러 사람의 요청은 한 번에 적어도 된다.
+2. **적기** (승인 받고): `python3 .claude/module/setup.py claim <모듈>=@<아이디> [<모듈>=@<아이디>...]`. 이미 다른 담당이 있으면 `--replace`를 붙인다. `project` branch로 옮겨 원격의 `project`와 최신 main을 합치고 모듈 표의 담당 칸을 고친다. 여러 사람의 요청은 한 번에 적어도 된다.
 3. **올리기** (승인 받고): `git diff`를 보이고, 이 저장소의 commit 규칙에 맞는 이름으로 commit해 `git push -u origin project`를 하고 PR을 연다(이미 열려 있으면 그 PR에 쌓인다). `project/`는 팀장만 승인하므로(`CODEOWNERS`), 팀장이 저장소 관리자의 예외로 merge한다.
 4. **merge된 뒤**: 바뀐 사람에게 알린다. 그 사람들은 자기 clone에서 `/module-setup`을 다시 한다. 담당을 모두 넘긴 사람은 새 모듈을 고른다.
 
@@ -66,6 +66,6 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
 
 1. **정하기** (묻고): 지울 모듈. 안에 하위 모듈이 있으면 함께 지운다. `python3 .claude/module/setup.py modules`로 지금 모듈을 보인다.
 2. **지우기** (승인 받고): `python3 .claude/module/setup.py remove <모듈> [<모듈> ...]`. `project` branch로 옮겨 폴더를 지우고 모듈 표의 줄을 지운다. commit은 하지 않는다.
-3. **확인**: `git status --short`로 지운 폴더와 표를 보인다.
+3. **확인**: `git status --short`로 지운 폴더와 모듈 표를 보인다.
 4. **올리기** (승인 받고): commit하고 `git push -u origin project`, PR을 연다.
 5. **보고**: merge된 뒤 그 모듈 branch를 지운다(`git push origin --delete <모듈>`, 묻고). 그 모듈을 맡았던 clone은 다음 세션에 "맡은 모듈이 main의 모듈 표에 없습니다"를 보고 모듈을 다시 정한다.

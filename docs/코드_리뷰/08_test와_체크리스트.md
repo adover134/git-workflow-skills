@@ -36,7 +36,7 @@ python3 -m pytest tests -q
 | `test_guard.py` | 64 | 막아야 할 변경과 통과해야 할 변경 |
 | `test_commit_msg.py` | 20 | 맞는 이름과 틀린 이름 |
 | `test_commit_reminder.py` | 15 | 알릴 때와 조용할 때, 누가 고쳤는지 |
-| `test_module_table.py` | 15 | `guard.sh`와 `skeleton.py`가 표를 같게 읽음 |
+| `test_module_table.py` | 15 | `guard.sh`와 `skeleton.py`가 모듈 표를 같게 읽음 |
 | `test_release.py` | 13 | 버전 자리 찾기, CHANGELOG |
 | `test_review.py` | 5 | AI에 보낼 파일 고르기 |
 | 합계 | 236 | |
