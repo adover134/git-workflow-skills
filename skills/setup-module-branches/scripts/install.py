@@ -20,13 +20,13 @@ USAGE = """사용:
 내 설정(--update와 함께): --save=<파일,...> --reason="<이유>" | --apply=<파일,...> | --forget=<파일,...>
 """
 SPEC_FORMAT = """
-{"modules": [{"name", "role", "owner", "depends": [...], "path": 폴더(기본 name. core_login이면 core 안의 login), "test": 명령(기본 pytest)}]}
-모듈 관리 모듈 project(폴더 project/, 담당은 설치하는 사람)는 적지 않아도 맨 앞에 더한다
-하위 모듈은 path를 상위 모듈 안에 둔다(예: {"name": "web_src_pages_page1", "path": "web/src/pages/page1"})"""
+{"modules": [{"name", "role", "owner", "depends": [...], "test": 명령(기본 pytest)}]}
+모듈의 폴더는 이름의 _를 /로 바꾼 것이다(web_src_pages_page1은 web/src/pages/page1). 폴더 이름에는 _를 쓰지 않는다
+모듈 관리 모듈 project(폴더 project/, 담당은 설치하는 사람)는 적지 않아도 맨 앞에 더한다"""
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(HERE / "member"))
 from installer import Install, known_args, saved, write  # noqa: E402
-from skeleton import PY_TEST, default_path, module, module_files, name_problems, problems, read_table, table_section, TABLE_FILE  # noqa: E402
+from skeleton import PY_TEST, folder_clash, module, module_files, name_problems, problems, read_table, table_section, TABLE_FILE  # noqa: E402
 
 README_LINE = f"모듈과 담당은 [모듈 표]({TABLE_FILE})에 있다."
 COMMON_FILE = "project/common_files"
@@ -44,7 +44,7 @@ def die(msg):
 
 
 def project_module(lead=""):
-    return module("project", "project", "모듈 표, 공통 파일 목록, 모듈 추가, 담당 정하기", lead, test="true")
+    return module("project", lead, "true", "모듈 표, 공통 파일 목록, 모듈 추가, 담당 정하기")
 
 
 def installer_id(argv):
@@ -64,14 +64,12 @@ def load_spec(path, lead=""):
     try:
         text = sys.stdin.read() if path == "-" else Path(path).read_text()
         spec = json.loads(text)
-        mods = [module(m["name"], m.get("path", ""), m.get("role", ""), m.get("owner", ""),
-                       m.get("depends", []), m.get("test", "")) for m in spec["modules"]]
+        if given := [m["name"] for m in spec["modules"] if "path" in m]:
+            die(f"path는 적지 않습니다. 폴더는 이름의 _를 /로 바꾼 것입니다: {', '.join(given)}")
+        mods = [module(m["name"], m.get("owner", ""), m.get("test", ""), m.get("role", ""), m.get("depends", []))
+                for m in spec["modules"]]
         if "project" not in {m["name"] for m in mods}:   # 모듈 표와 모듈 추가, 담당 정하기를 맡는다. 담당은 설치하는 팀장
             mods.insert(0, project_module(lead))
-            spec["modules"].insert(0, {"path": "project"})
-        for m, raw in sorted(zip(mods, spec["modules"]), key=lambda x: len(x[0]["name"])):   # 상위 모듈부터
-            if not raw.get("path"):
-                m["path"] = default_path(m["name"], mods) or die(f"{m['name']}의 폴더를 이름만으로 정할 수 없습니다. path를 적습니다")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         die(f"설계 파일을 읽지 못했습니다({e}). 형식: {SPEC_FORMAT}")
     bad = problems(mods) + [x for m in mods for x in name_problems(m)] + ([] if mods else ["모듈이 하나도 없습니다"])
@@ -102,7 +100,7 @@ def tree(mods, with_pr):
                       f"{pad}└── tests/test_layout.py"]
         elif m["path"] == "project":
             lines += [f"{pad}├── README.md        역할",
-                      f"{pad}└── modules.md       모듈 표(모듈, 폴더, 담당, 부르는 모듈, test)"]
+                      f"{pad}└── modules.md       모듈 표(모듈, 담당, test)"]
         else:
             lines.append(f"{pad}└── README.md        역할, 연결 방법. test: {m['test']}")
     return "\n".join(lines)
@@ -178,7 +176,15 @@ def gitignore_lines(repo):
     return [line for line in IGNORE if line not in have]
 
 
+def repo_dirs(repo):
+    """저장소가 기록한 파일의 폴더를 반환한다."""
+    files = subprocess.run(["git", "-c", "core.quotePath=false", "ls-files"], cwd=repo, capture_output=True, text=True).stdout.split("\n")
+    return {str(Path(f).parents[i]) for f in files if f for i in range(len(Path(f).parents) - 1)}
+
+
 def install(repo, spec, with_pr, argv, update):
+    if not update and (bad := folder_clash(spec, repo_dirs(repo))):
+        die("\n".join(bad))
     modules = {} if update else new_module_files(repo, spec)
     job = Install(repo, "setup-module-branches", {"with_pr": with_pr}, common_files(with_pr), merge,
                   text("claude_section.md"), argv, executable=("guard.sh",),

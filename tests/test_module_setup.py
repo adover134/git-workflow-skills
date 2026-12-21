@@ -126,17 +126,17 @@ def test_sub_module_goes_inside_the_parent(repo):
     member(repo, "add", "core_login", "로그인")
     assert current(repo) == "project"
     assert (repo / "core/login/README.md").exists()
-    assert "| `core_login` | [`core/login/`]" in (repo / "project/modules.md").read_text()
+    assert "| `core_login` |  | `pip install" in (repo / "project/modules.md").read_text()
 
 
 def test_owner_is_written_on_the_project_branch(repo):
     member(repo, "claim", "web=@c", "--replace")
     assert current(repo) == "project"
-    assert "| `web` | [`web/`](web/) | 화면 | @c |" in (repo / "project/modules.md").read_text()
+    assert "| `web` | @c | `pip install" in (repo / "project/modules.md").read_text()
 
 
 def test_installer_adds_the_project_module(repo):
-    assert "| `project` | [`project/`](project/) | 모듈 표, 공통 파일 목록, 모듈 추가, 담당 정하기 | @lead |" in (repo / "project/modules.md").read_text()
+    assert "| `project` | @lead | `true` |" in (repo / "project/modules.md").read_text()
     assert "(project/modules.md)" in (repo / "README.md").read_text()
     assert (repo / "project").is_dir()
     assert (repo / "project/common_files").read_text().splitlines()[2:] == ["README.md", "docs/", "tests/", ".gitignore"]
@@ -157,7 +157,7 @@ def test_installer_without_github_id_stops(tmp_path):
     assert out.returncode != 0 and "--lead=@아이디" in out.stderr
 
 
-@pytest.mark.parametrize("args", [("login", "--path", "core/login"), ("restore_x",), ("update-git-workflow",), ("main",), ("core_release_v1.0.0",), ("core_src_login",), ("core_login", "--path", "core/src/login")])
+@pytest.mark.parametrize("args", [("restore_x",), ("update-git-workflow",), ("main",), ("core_release_v1.0.0",), ("core__login",)])
 def test_names_that_do_not_fit_a_branch_are_refused(repo, args):
     out = member(repo, "add", args[0], "설명", *args[1:], check=False)
     assert out.returncode == 1
@@ -176,11 +176,31 @@ def test_main_accepts_only_merge_commits(tmp_path):
     assert pr["parameters"]["allowed_merge_methods"] == ["merge"]
 
 
-def test_design_needs_a_path_when_the_name_is_not_enough(tmp_path):
+def test_design_takes_the_folder_from_the_name(tmp_path):
     spec = {"modules": [{"name": "web"}, {"name": "web_src_pages_page1"}]}
-    assert run(tmp_path, sys.executable, str(INSTALL), "tree", "/dev/stdin", stdin=json.dumps(spec), check=False).returncode == 1
-    spec["modules"][1]["path"] = "web/src/pages/page1"
     assert "web/src/pages/page1/" in run(tmp_path, sys.executable, str(INSTALL), "tree", "/dev/stdin", stdin=json.dumps(spec)).stdout
+    spec["modules"][1]["path"] = "web/src/pages/page1"
+    out = run(tmp_path, sys.executable, str(INSTALL), "tree", "/dev/stdin", stdin=json.dumps(spec), check=False)
+    assert out.returncode == 1 and "path는 적지 않습니다" in out.stderr
+
+
+def test_folder_with_underscore_cannot_be_a_module(tmp_path):
+    repo = tmp_path / "r"
+    run(tmp_path, "git", "init", "-q", "-b", "main", "r")
+    (repo / "my_utils").mkdir()
+    (repo / "my_utils/a.py").write_text("x = 1\n")
+    run(repo, "git", "add", "my_utils/a.py")
+    spec = {"modules": [{"name": "my_utils"}]}
+    out = run(repo, sys.executable, str(INSTALL), "lead", ".", "-", "--lead=@t", "--dry-run", stdin=json.dumps(spec), check=False)
+    assert out.returncode == 1 and "my_utils/: 폴더 이름에 _가 있어" in out.stderr
+
+
+def test_module_readme_gives_the_called_modules():
+    sys.path.insert(0, str(INSTALL.parents[1] / "templates/member"))
+    import skeleton
+    text = skeleton.module_files(skeleton.module("web", depends=["core", "auth"]))["web/README.md"]
+    assert skeleton.readme_depends(text) == ["core", "auth"]
+    assert skeleton.readme_depends(skeleton.module_files(skeleton.module("core"))["core/README.md"]) == []
 
 
 def test_release_branches_can_be_pushed(repo):
@@ -213,7 +233,7 @@ def test_nobody_changes_a_release_branch(tmp_path):
 
 def test_parent_module_test_skips_sub_module(tmp_path):
     """상위 모듈의 기본 test가 하위 모듈의 test를 모으지 않는지 시험한다."""
-    for m in (skeleton.module("web", "web", "화면"), skeleton.module("web_page1", "web/page1", "첫 화면")):
+    for m in (skeleton.module("web", role="화면"), skeleton.module("web_page1", role="첫 화면")):
         for path, text in skeleton.module_files(m).items():
             (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
             (tmp_path / path).write_text(text or "")

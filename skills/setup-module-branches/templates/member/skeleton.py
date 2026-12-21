@@ -3,13 +3,15 @@ import os
 import re
 import sys
 
-TABLE_HEAD = "| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
-TABLE_RULE = "|---|---|---|---|---|---|"
+TABLE_HEAD = "| 모듈 | 담당 | test |"
+TABLE_RULE = "|---|---|---|"
 TABLE_FILE = "project/modules.md"   # 모듈 표
 # tests를 빼면 하위 모듈의 test까지 모아, 이름이 같은 test_layout.py끼리 충돌한다
 PY_TEST = "pip install -r requirements.txt pytest && python -m pytest tests"
 NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "backup", "docs", "data", "models"}
-NAME = r"[A-Za-z0-9][A-Za-z0-9_.-]*"
+SEGMENT = r"[A-Za-z0-9][A-Za-z0-9.-]*"   # 폴더 이름. _는 모듈 이름에서 경로의 /를 나타내므로 쓰지 않는다
+NAME = rf"{SEGMENT}(?:_{SEGMENT})*"
+DEPENDS_ROW = "| 이 모듈이 부르는 모듈 |"   # 모듈 README에서 부르는 모듈을 적는 줄
 
 MODULE_README = """# {name}
 
@@ -36,17 +38,31 @@ def test_module_has_its_own_requirements():
 '''
 
 
-def module(name, path="", role="", owner="", depends=(), test=""):
-    return {"name": name, "path": (path or name).strip("/"), "role": role, "owner": owner,
+def folder_of(name):
+    """모듈 이름에서 폴더를 반환한다."""
+    return name.replace("_", "/")
+
+
+def module(name, owner="", test="", role="", depends=(), path=""):
+    # path는 모듈 표가 없을 때 맨 위 폴더를 그대로 모듈로 쓰는 경우에만 준다
+    return {"name": name, "path": (path or folder_of(name)).strip("/"), "role": role, "owner": owner,
             "depends": list(depends), "test": test or PY_TEST}
 
 
-def default_path(name, mods):
-    """폴더를 적지 않은 모듈의 폴더를 반환한다. 이름만으로 정할 수 없으면 빈 값을 반환한다."""
-    # core_login은 core 모듈 안의 login 폴더다. web_src_page1은 web/src/page1인지 web/src_page1인지 알 수 없다
-    up = max((m for m in mods if name.startswith(m["name"] + "_")), key=lambda m: len(m["name"]), default=None)
-    rest = name[len(up["name"]) + 1:] if up else name
-    return name if not up else "" if "_" in rest else f"{up['path']}/{rest}"
+def readme_depends(text):
+    """모듈 README에서 그 모듈이 부르는 모듈의 이름을 반환한다."""
+    for line in (text or "").splitlines():
+        if line.startswith(DEPENDS_ROW):
+            return re.findall(r"`([^`]+)`", line[len(DEPENDS_ROW):])
+    return []
+
+
+def folder_clash(mods, dirs):
+    """이름에 _가 든 기존 폴더가 모듈 자리와 겹치는 문장 목록을 반환한다."""
+    # my_utils/는 모듈 my_utils의 폴더(my/utils/)가 아니다. 이름으로 폴더를 구할 수 없으므로 폴더 이름을 바꾸게 한다
+    return [f"{d}/: 폴더 이름에 _가 있어 모듈 {m['name']}의 폴더가 될 수 없습니다(모듈 {m['name']}의 폴더는 {m['path']}/). "
+            "폴더 이름에서 _를 빼고 다시 합니다"
+            for m in mods for d in sorted(dirs) if "_" in d and d != m["path"] and d.replace("/", "_") == m["name"]]
 
 
 def name_problems(m):
@@ -67,8 +83,8 @@ def problems(mods):
         if not re.fullmatch(NAME, n) or n in NOT_MODULES:
             out.append(f"모듈 이름 {n!r}: 영문, 숫자, _ . -만 쓰고 {sorted(NOT_MODULES)}는 쓸 수 없다")
         parts = p.split("/")
-        if not all(re.fullmatch(NAME, s) for s in parts) or parts[0] in NOT_MODULES:
-            out.append(f"{n}의 폴더 {p!r}: 영문, 숫자, _ . -로 된 경로이고 공통 폴더나 점으로 시작하는 폴더 안이 아니어야 한다")
+        if not all(re.fullmatch(SEGMENT, s) for s in parts) or parts[0] in NOT_MODULES:
+            out.append(f"{n}의 폴더 {p!r}: 폴더 이름은 영문, 숫자, . -만 쓰고(_는 하위 폴더를 나타낸다) 공통 폴더나 점으로 시작하는 폴더 안이 아니어야 한다")
         cells = [m["name"], m["path"], m["role"], m["owner"], m["test"], *m["depends"]]
         if any(c in x for x in cells for c in "|`\n\r"):
             out.append(f"{n}: 표에 적는 값에는 | ` 줄바꿈을 쓸 수 없다(모듈 표가 깨진다). 여러 명령은 && 로 잇는다")
@@ -94,9 +110,7 @@ def module_files(m):
 
 
 def readme_row(m):
-    p = m["path"]
-    return (f"| `{m['name']}` | [`{p}/`]({p}/) | {m['role']} | {m['owner']} | "
-            f"{', '.join(m['depends']) or '없음'} | `{m['test']}` |")
+    return f"| `{m['name']}` | {m['owner']} | `{m['test']}` |"
 
 
 def table_section(mods):
@@ -113,11 +127,9 @@ def read_table(readme):
         if not line.startswith("|"):
             break
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        path = re.search(r"`([^`]+)`", cells[1]) if len(cells) >= 6 else None
-        if not path:
-            continue
-        deps = [d.strip() for d in cells[4].split(",") if d.strip() and d.strip() != "없음"]
-        out.append(module(cells[0].strip("`"), path.group(1), cells[2], cells[3], deps, cells[5].strip("`")))
+        name = cells[0].strip(" `") if len(cells) >= 3 else ""
+        if name:
+            out.append(module(name, cells[1], cells[2].strip(" `")))
     return out or None
 
 
@@ -126,7 +138,7 @@ def modules_of(readme, top_dirs):
     table = read_table(readme)
     if table is not None:
         return table
-    return [module(d) for d in sorted(top_dirs) if d not in NOT_MODULES and not d.startswith(".")]
+    return [module(d, path=d) for d in sorted(top_dirs) if d not in NOT_MODULES and not d.startswith(".")]
 
 
 def add_readme_row(readme, row):
@@ -149,7 +161,7 @@ def set_owner(readme, name, who):
             break
         cells = lines[i].split("|")
         if cells[1].strip().strip("`") == name:
-            cells[4] = f" {who} "
+            cells[2] = f" {who} "
             lines[i] = "|".join(cells)
     return "\n".join(lines) + "\n"
 

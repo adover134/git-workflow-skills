@@ -11,16 +11,16 @@ PROJECT=project                                           # 모듈 표와 모듈
 LIST=project/common_files                                 # 공통 파일 목록(.gitignore 형식). 모듈 branch가 모듈 밖에서 바꿀 수 있는 파일
 LISTDIR=""                                                # main의 목록을 .gitignore로 둔 빈 저장소. 형식의 해석은 git에 맡긴다
 trap '[ -z "$LISTDIR" ] || rm -rf "$LISTDIR"' EXIT
-HEAD_ROW="| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
+HEAD_ROW="| 모듈 | 담당 | test |"
 
-modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표, 표가 없으면 맨 위 폴더
+modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표(폴더는 이름의 _를 /로 바꾼 것), 표가 없으면 맨 위 폴더
   table=$(git show "$1:project/modules.md" 2>/dev/null | awk -v head="$HEAD_ROW" '
     { sub(/\r$/, "") }
     $0 == head { on = 1; getline; next }
     on && /^\|/ { line = $0; gsub(/^[ \t]*\|+|\|+[ \t]*$/, "", line)   # 줄 앞뒤의 | 를 떼고 칸으로 나눈다
-                  if (split(line, c, "|") < 6) next          # 칸이 6개보다 적은 줄은 모듈이 아니다
+                  if (split(line, c, "|") < 3) next          # 칸이 3개보다 적은 줄은 모듈이 아니다
                   n = c[1]; gsub(/^[ `]+|[ `]+$/, "", n)     # 이름 앞뒤의 빈칸과 backtick만 뗀다
-                  if (match(c[2], /`[^`]+`/)) { p = substr(c[2], RSTART + 1, RLENGTH - 2); sub(/\/$/, "", p); print n "\t" p } next }
+                  if (n != "") { p = n; gsub(/_/, "/", p); print n "\t" p } next }
     on { exit }') || true
   if [ -n "$table" ]; then echo "$table"; return; fi
   git ls-tree -d --full-tree --name-only "$1" | while read -r d; do

@@ -47,12 +47,12 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
 
 누구나 할 수 있다. 새 모듈은 `project` branch의 PR로 main에 들어가고, merge는 승인자가 정한다. 새 모듈의 branch는 merge된 뒤에 `setup.py branch`로 최신 main에서 만든다. `project`에서 갈라지면 `project/`의 변경까지 함께 올라가 guard가 막는다.
 
-1. **정하기** (묻고): 모듈 이름(영문, 숫자, `_ . -`. 저장소 전체에서 겹치지 않게. 폴더 경로의 `/`를 `_`로 바꾼 것이다), 하는 일 한 줄, 담당(본인이 맡으면 본인의 `@아이디`, 아니면 비움), 부르는 모듈(main에 있는 모듈만. 서로 부르지 않게 한다), 폴더(맨 위 또는 상위 모듈 안의 새 경로), test 명령(기본 pytest. `|`와 `` ` ``는 쓰지 않는다). `python3 .claude/module/setup.py modules`로 지금 모듈을 보인다.
-2. **만들기** (승인 받고): `python3 .claude/module/setup.py add <모듈> "<하는 일>" [--owner <담당>] [--depends <부르는 모듈,...>] [--path <폴더>] [--test "<test 명령>"]`.
-   `--path` 기본값은 `<모듈>`(맨 위 폴더)이고, 이름이 상위 모듈로 시작하면 그 안의 폴더다(`core_login`은 `core/login`). 사이에 모듈이 아닌 폴더가 있으면 `--path`를 적는다(예: `web_src_pages_page3`에 `web/src/pages/page3`). `--test` 기본값은 pytest이고, 그 모듈의 폴더에서 실행한다.
+1. **정하기** (묻고): 모듈 이름(폴더 경로의 `/`를 `_`로 바꾼 것. 폴더 이름은 영문, 숫자, `. -`만 쓰고 `_`는 쓰지 않는다. 저장소 전체에서 겹치지 않게), 하는 일 한 줄, 담당(본인이 맡으면 본인의 `@아이디`, 아니면 비움), 부르는 모듈(main에 있는 모듈만. 서로 부르지 않게 한다), test 명령(기본 pytest. `|`와 `` ` ``는 쓰지 않는다). `python3 .claude/module/setup.py modules`로 지금 모듈을 보인다.
+2. **만들기** (승인 받고): `python3 .claude/module/setup.py add <모듈> "<하는 일>" [--owner <담당>] [--depends <부르는 모듈,...>] [--test "<test 명령>"]`.
+   폴더는 이름에서 정해진다(`web_src_pages_page3`은 `web/src/pages/page3`). 하는 일과 부르는 모듈은 그 폴더의 `README.md`에 적힌다. `--test` 기본값은 pytest이고, 그 모듈의 폴더에서 실행한다.
    `project` branch로 옮겨 원격의 `project`와 최신 main을 합치고 다음을 쓴다. commit은 하지 않는다.
    - 기본 test면 `<폴더>/README.md`, `requirements.txt`, `src/.gitkeep`, `tests/test_layout.py`. 다른 test면 `<폴더>/README.md`만
-   - `project/modules.md`의 모듈 표에 한 줄
+   - `project/modules.md`의 모듈 표(모듈, 담당, test)에 한 줄
 3. **확인**: `git diff`와 `git status --short`를 보인다. `(cd <폴더> && <test 명령>)`이 통과해야 한다. 기본 test가 아니면 그 언어의 첫 test를 함께 만들지 묻는다. `test.yml`은 모듈 표를 읽으므로 고치지 않는다.
 4. **올리기** (승인 받고): 이 저장소의 commit 규칙에 맞는 이름으로 commit하고 `git push -u origin project`. 그다음 PR을 연다(이미 열려 있으면 그 PR에 쌓인다)(`gh pr create`가 있으면 그것으로, 없으면 GitHub에서).
 5. **보고**: PR이 merge되면 할 일을 알린다.

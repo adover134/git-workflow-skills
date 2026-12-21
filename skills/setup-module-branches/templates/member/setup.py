@@ -7,8 +7,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skeleton import (TABLE_FILE, NAME, add_readme_row, default_path, inside, module, module_files,  # noqa: E402
-                      modules_of, name_problems, needed_modules, owner, problems, read_table, readme_row, set_owner)
+from skeleton import (TABLE_FILE, NAME, add_readme_row, folder_clash, inside, module, module_files,  # noqa: E402
+                      modules_of, name_problems, needed_modules, owner, problems, read_table, readme_depends,
+                      readme_row, set_owner)
 
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or ".")
 GIT_DIR = Path(subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
@@ -26,7 +27,7 @@ USAGE = """사용(저장소 맨 위에서): python3 .claude/module/setup.py <명
   branch [<모듈>]
   status
   refresh
-  add <모듈> "<하는 일>" [--owner 담당] [--depends a,b] [--path 폴더] [--test "명령"]
+  add <모듈> "<하는 일>" [--owner 담당] [--depends a,b] [--test "명령"]
 """
 
 
@@ -41,7 +42,10 @@ def modules(fetch=True):
     """main의 모듈 목록을 반환한다."""
     if fetch:
         git("fetch", "-q", "origin", "main")
-    return modules_of(main_table(), git("ls-tree", "-d", "--name-only", "origin/main").split())
+    mods = modules_of(main_table(), git("ls-tree", "-d", "--name-only", "origin/main").split())
+    for m in mods:   # 부르는 모듈은 모듈 표가 아니라 그 모듈의 README에 있다
+        m["depends"] = readme_depends(git("show", f"origin/main:{m['path']}/README.md", check=False))
+    return mods
 
 
 def main_table():
@@ -231,16 +235,13 @@ def add(argv):
     p = argparse.ArgumentParser(prog="setup.py add")
     p.add_argument("name"), p.add_argument("role")
     p.add_argument("--owner", default=""), p.add_argument("--depends", default="")
-    p.add_argument("--path", default=""), p.add_argument("--test", default="")
+    p.add_argument("--test", default="")
     a = p.parse_args(argv)
     mods = modules()
-    path = a.path or default_path(a.name, mods)
-    if not path:
-        sys.exit(f"{a.name}의 폴더를 이름만으로 정할 수 없습니다. --path로 적습니다")
-    new = module(a.name, path, a.role, a.owner, [d for d in a.depends.split(",") if d], a.test)
+    new = module(a.name, a.owner, a.test, a.role, [d for d in a.depends.split(",") if d])
     if "/" in new["path"] and not main_table():
         sys.exit(f"{TABLE_FILE}에 모듈 표가 없어 하위 모듈을 적을 곳이 없습니다. 표를 먼저 만듭니다")
-    bad = problems(mods + [new]) + name_problems(new)
+    bad = problems(mods + [new]) + name_problems(new) + folder_clash([new], main_dirs())
     if bad:
         sys.exit("\n".join(bad))
     if subprocess.run(["git", "cat-file", "-e", f"origin/main:{new['path']}"], cwd=ROOT, capture_output=True).returncode == 0:

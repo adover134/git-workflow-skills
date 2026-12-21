@@ -9,7 +9,7 @@
 | main과 이어진 기록인가 | 빈 저장소에서 새로 시작한 branch를 합치면 main의 다른 모듈이 사라지거나 충돌한다 |
 | 폴더가 통째로 사라지는가 | branch에서 남의 모듈 폴더를 지우고 commit하면, merge할 때 main에서도 지워진다 |
 | 모듈의 폴더가 통째로 사라지는가(하위 모듈 포함) | 모듈이 사라지면 그 담당의 권한도 사라진다. 맨 위 폴더 검사로는 `web/src/pages/page1` 같은 하위 모듈을 잡지 못한다 |
-| 모듈 표에서 모듈이 빠지거나 폴더가 바뀌는가 | 표의 줄을 지우면 그 모듈의 파일이 상위 모듈이나 공통 파일이 되어 담당의 권한이 사라진다. `restore_main`에서만 받는다 |
+| 모듈 표에서 모듈이 빠지는가 | 표의 줄을 지우면 그 모듈의 파일이 상위 모듈이나 공통 파일이 되어 담당의 권한이 사라진다. `restore_main`에서만 받는다 |
 | 파일을 20개 넘게 지우는가 | 폴더를 남겨 둔 채 안의 파일을 대량으로 지우는 실수 |
 | branch 이름이 모듈 이름이고 그 모듈이 main에 있는가 | 이름으로 담당 모듈을 정하므로, 이름이 틀리면 범위 검사를 할 수 없다. 모듈 추가 PR 없이 새 모듈을 만들면 `test.yml`, `CLAUDE.md`, 모듈 표에서 빠진다 |
 | 공통 파일 목록 밖의 파일을 바꾸는가 | 맨 위에 아무 파일이나 만들거나 모듈 파일을 모듈 밖에 잘못 두는 변경. 모듈 branch는 자기 모듈과 목록에 맞는 파일만 바꾼다 |
@@ -83,16 +83,16 @@ PROJECT=project                                           # 모듈 표와 모듈
 LIST=project/common_files                                 # 공통 파일 목록(.gitignore 형식). 모듈 branch가 모듈 밖에서 바꿀 수 있는 파일
 LISTDIR=""                                                # main의 목록을 .gitignore로 둔 빈 저장소. 형식의 해석은 git에 맡긴다
 trap '[ -z "$LISTDIR" ] || rm -rf "$LISTDIR"' EXIT
-HEAD_ROW="| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
+HEAD_ROW="| 모듈 | 담당 | test |"
 
-modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표, 표가 없으면 맨 위 폴더
+modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표(폴더는 이름의 _를 /로 바꾼 것), 표가 없으면 맨 위 폴더
   table=$(git show "$1:project/modules.md" 2>/dev/null | awk -v head="$HEAD_ROW" '
     { sub(/\r$/, "") }
     $0 == head { on = 1; getline; next }
     on && /^\|/ { line = $0; gsub(/^[ \t]*\|+|\|+[ \t]*$/, "", line)   # 줄 앞뒤의 | 를 떼고 칸으로 나눈다
-                  if (split(line, c, "|") < 6) next          # 칸이 6개보다 적은 줄은 모듈이 아니다
+                  if (split(line, c, "|") < 3) next          # 칸이 3개보다 적은 줄은 모듈이 아니다
                   n = c[1]; gsub(/^[ `]+|[ `]+$/, "", n)     # 이름 앞뒤의 빈칸과 backtick만 뗀다
-                  if (match(c[2], /`[^`]+`/)) { p = substr(c[2], RSTART + 1, RLENGTH - 2); sub(/\/$/, "", p); print n "\t" p } next }
+                  if (n != "") { p = n; gsub(/_/, "/", p); print n "\t" p } next }
     on { exit }') || true
   if [ -n "$table" ]; then echo "$table"; return; fi
   git ls-tree -d --full-tree --name-only "$1" | while read -r d; do
@@ -133,9 +133,9 @@ owner() {  # $1=파일 $2=모듈 목록. 그 파일을 가진 가장 깊은 모�
 | `set -euo pipefail` | 명령 하나가 실패하면 통과로 끝나지 않고 멈춘다. 검사 스크립트가 조용히 통과하는 것이 가장 위험하다 |
 | `LC_ALL=C` | `sort`와 `comm`의 정렬 기준을 같게 한다. 기준이 다르면 `comm`이 같은 폴더를 다른 것으로 본다 |
 | `stop` | 막은 이유를 stderr에 쓰고 1로 끝난다. CI는 1을 실패로 표시한다 |
-| `HEAD_ROW`, `modules` | 모듈 목록을 `project/modules.md`의 모듈 표에서 읽는다. 줄마다 `이름<TAB>폴더`를 낸다. 표가 없거나 읽을 줄이 없으면 맨 위 폴더에서 `COMMON`과 점으로 시작하는 폴더를 뺀 것이 모듈이다. 모듈이 늘어도 `guard.sh`는 그대로다 |
+| `HEAD_ROW`, `modules` | 모듈 목록을 `project/modules.md`의 모듈 표(모듈, 담당, test)에서 읽는다. 줄마다 `이름<TAB>폴더`를 낸다. 폴더는 이름의 `_`를 `/`로 바꾼 것이다(`web_src_pages_page1`은 `web/src/pages/page1`). 표가 없거나 읽을 줄이 없으면 맨 위 폴더에서 `COMMON`과 점으로 시작하는 폴더를 뺀 것이 모듈이다. 모듈이 늘어도 `guard.sh`는 그대로다 |
 | awk의 `sub(/\r$/, "")` | Windows에서 저장한 표(CRLF)도 머리글을 찾게 한다. 찾지 못하면 맨 위 폴더 방식으로 돌아가 하위 모듈의 경계가 사라진다 |
-| `split`, `< 6`, 이름의 `gsub` | 줄 앞뒤의 `\|`를 떼고 칸으로 나눠, 칸이 6개보다 적은 줄은 건너뛴다. 이름은 앞뒤의 빈칸과 backtick만 뗀다. `.claude/module/skeleton.py`(test.yml, 팀원 설정, 모듈 추가가 씀)와 같은 규칙이다. 둘이 다르게 읽으면 guard가 막는 범위와 팀원의 설정이 어긋난다. `tests/test_module_table.py`가 표 15가지로 둘의 결과가 같은지 본다(plugin으로 설정한 저장소에만 있다) |
+| `split`, `< 3`, 이름의 `gsub` | 줄 앞뒤의 `\|`를 떼고 칸으로 나눠, 칸이 3개보다 적은 줄과 이름이 빈 줄은 건너뛴다. 이름은 앞뒤의 빈칸과 backtick만 뗀다. `.claude/module/skeleton.py`(test.yml, 팀원 설정, 모듈 추가가 씀)와 같은 규칙이다. 둘이 다르게 읽으면 guard가 막는 범위와 팀원의 설정이 어긋난다. `tests/test_module_table.py`가 표 15가지로 둘의 결과가 같은지 본다(plugin으로 설정한 저장소에만 있다) |
 | `\|\| true` | 표 끝에서 awk가 먼저 끝나면 `git show`가 SIGPIPE로 실패하고, `pipefail` 때문에 함수 전체가 실패한다. 읽은 결과는 그대로 쓴다 |
 | `named` | 이름이 목록에 있는지 줄 전체로 비교한다(`A`가 `AB`에 맞지 않게). `grep -q`를 파이프 뒤에 두면 먼저 끝난 grep 때문에 앞 명령이 SIGPIPE로 실패할 수 있어 awk 하나로 쓴다 |
 | `owner` | 파일 경로가 `폴더/`로 시작하는 모듈 중 폴더가 가장 긴 것이 담당이다. `web/src/pages/page1/a.tsx`는 `web`과 `page1`에 모두 맞고, 더 긴 page1이 담당이다. `"$p"/*`의 따옴표는 폴더 이름의 `*`, `?`를 글자 그대로 비교하게 한다 |
@@ -293,7 +293,7 @@ done
 
 | 바꾸고 싶은 것 | 고칠 곳 |
 |---|---|
-| 모듈이 `src/A`, `src/B`처럼 한 단계 아래에 있다 | `guard.sh`는 고치지 않는다. 모듈 표의 폴더에 `src/A`를 적는다([6](06_복사되는_파일_읽는_법.md)의 `skeleton.py`). 폴더 소멸 검사는 맨 위 폴더만 보므로 `src/A`가 통째로 사라지는 것은 삭제 개수로만 잡는다 |
+| 모듈이 `src/A`, `src/B`처럼 한 단계 아래에 있다 | `guard.sh`는 고치지 않는다. 모듈 이름을 `src_A`로 짓는다([6](06_복사되는_파일_읽는_법.md)의 `skeleton.py`). 폴더 소멸 검사는 맨 위 폴더만 보므로 `src/A`가 통째로 사라지는 것은 삭제 개수로만 잡는다 |
 | 공통 파일을 더한다(예: `scripts/`) | `guard.sh`는 고치지 않는다. `project` branch에서 `project/common_files`에 한 줄을 더한다 |
 | 모듈 표가 없을 때 모듈로 보지 않을 맨 위 폴더 | `COMMON`에 이름을 더한다 |
 | 검사 파일을 더한다(예: `Makefile`) | `CHECKS`에 이름을 더한다. 폴더면 끝에 `/`를 붙인다 |
@@ -351,7 +351,7 @@ done
 | 하위 모듈 branch가 상위 모듈의 파일(`web/src/App.tsx`)을 바꿈 | 막음 |
 | 상위 모듈 branch가 하위 모듈을 바꿈 | 막음 |
 | 모듈 branch가 모듈 표(`project/modules.md`)를 바꿈 | 막음, `(project)` 표시 |
-| `project` branch가 있는 폴더(`web/src`)를 새 모듈로 적고 그 안을 바꿈 | 막음 |
+| `project` branch가 있는 폴더(`web/src`)를 새 모듈(`web_src`)로 적고 그 안을 바꿈 | 막음 |
 | `project` branch가 있는 이름(`page1`)으로 새 줄을 적고 page1을 바꿈 | 막음 |
 | `project` branch가 상위 모듈의 파일을 바꿈 | 막음 |
 | 표에 없는 모듈의 branch(`web_src_pages_page9`) | 막음, `project` branch를 안내 |
@@ -360,7 +360,6 @@ done
 | 하위 모듈 branch가 자기 모듈 폴더(`page1`)를 통째로 지움 | 막음, 모듈 이름과 폴더 표시 |
 | `restore_main`이라도 하위 모듈 폴더(`page2`)가 통째로 사라짐 | 막음 |
 | `project` branch가 표에서 모듈(`page2`)의 줄을 지움 | 막음 |
-| `project` branch가 표에서 모듈(`page1`)의 폴더를 바꿈 | 막음 |
 | `restore_main` branch가 표에서 모듈의 줄을 지움 | 통과(승인자가 확인) |
 | branch를 만든 뒤 main에 하위 모듈(`page3`)이 더해짐 | 통과, 표에서 빠진 것으로 세지 않음 |
 | hook: main에 직접 push | 막음 |
@@ -407,17 +406,17 @@ python -m pytest tests/test_guard.py -q                                         
 cp /tmp/guard.bak guard.sh
 ```
 
-2026-12-21 확인(로컬): 96개 모두 통과. 검사를 하나씩 끄면 다음 수만큼 실패했다.
+2026-12-21 확인(로컬): 95개 모두 통과. 검사를 하나씩 끄면 다음 수만큼 실패했다.
 
 | 끈 검사 | 실패한 시험 | 무엇을 놓치나 |
 |---|---:|---|
-| 모듈 밖 검사 | 21 | 다른 모듈·상위 모듈·하위 모듈 변경, 검사 파일과 모듈 표 변경, 다른 모듈을 바꾼 release branch |
+| 모듈 밖 검사 | 29 | 다른 모듈·상위 모듈·하위 모듈 변경, 검사 파일과 모듈 표 변경, 다른 모듈을 바꾼 release branch |
 | 검사 파일 | 8 | 모듈 branch와 `project` branch의 검사 파일 변경 |
 | `restore_<모듈>`의 범위 | 2 | 다른 모듈을 함께 되돌림, 하위 모듈 복구가 상위 모듈을 바꿈 |
 | `update-git-workflow`의 모듈 검사 | 2 | 업데이트 PR의 모듈 변경, 모듈 표 변경 |
 | 새 모듈(`project` branch) | 2 | 새 모듈 더하기, 새 하위 모듈 더하기 |
 | 모듈 폴더 소멸 | 2 | 하위 모듈 폴더 삭제 |
-| 표에서 빠진 모듈 | 2 | 줄 삭제, 폴더 변경 |
+| 표에서 빠진 모듈 | 1 | 줄 삭제 |
 | release branch 고정 | 2 | 만든 release branch에 다시 push, 삭제 |
 | 갈라진 시점과 비교(최신 main과 비교하게 바꿈) | 4 | 남이 merge한 것을 내 변경으로 셈 |
 | 모듈 branch의 공통 파일 목록 검사 | 7 | 목록 밖의 파일 변경 |

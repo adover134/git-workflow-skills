@@ -446,13 +446,13 @@ def test_list_in_hook_ignores_my_other_ignore_files(listed, tmp_path_factory):
 
 # --- 하위 모듈(project/modules.md의 모듈 표에 적은 폴더) ---
 
-TABLE = "| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
+TABLE = "| 모듈 | 담당 | test |"
 
 
 def table(rows):
-    """(이름, 폴더) 목록으로 모듈 표를 만든다."""
-    body = "\n".join(f"| `{n}` | [`{p}/`]({p}/) | | | 없음 | `true` |" for n, p in rows)
-    return f"# 시험\n\n## 모듈\n\n{TABLE}\n|---|---|---|---|---|---|\n{body}\n\n다음 절\n"
+    """(이름, 폴더) 목록으로 모듈 표를 만든다. 폴더는 이름에서 구하므로 표에 적지 않는다."""
+    body = "\n".join(f"| `{n}` | | `true` |" for n, _ in rows)
+    return f"# 시험\n\n## 모듈\n\n{TABLE}\n|---|---|---|\n{body}\n\n다음 절\n"
 
 
 NESTED = [("project", "project"), ("web", "web"), ("web_src_pages_page1", "web/src/pages/page1"), ("web_src_pages_page2", "web/src/pages/page2"), ("B", "B")]
@@ -546,7 +546,7 @@ def test_project_branch_may_add_sub_module(nested):
 def test_project_branch_cannot_claim_existing_folder(nested):
     branch(nested, "project")
     (nested / "web/src/App.tsx").write_text("// 바꿈\n")
-    (nested / "project/modules.md").write_text(table(NESTED + [("x", "web/src")]))
+    (nested / "project/modules.md").write_text(table(NESTED + [("web_src", "web/src")]))
     commit_all(nested, "있는 폴더를 새 모듈로 적음")
     result = guard(nested, "project")
     assert result.returncode == 1
@@ -605,13 +605,6 @@ def test_removing_module_row_is_blocked(nested):
     result = change(nested, "project", "project/modules.md", table([r for r in NESTED if r[0] != "web_src_pages_page2"]))
     assert result.returncode == 1
     assert "page2" in result.stderr
-
-
-def test_moving_module_folder_in_table_is_blocked(nested):
-    rows = [(n, "web/pages/page1" if n == "web_src_pages_page1" else p) for n, p in NESTED]
-    result = change(nested, "project", "project/modules.md", table(rows))
-    assert result.returncode == 1
-    assert "page1" in result.stderr
 
 
 def test_restore_main_may_remove_module_row(nested):

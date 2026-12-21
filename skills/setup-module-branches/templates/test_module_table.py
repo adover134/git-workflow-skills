@@ -16,8 +16,8 @@ ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
 DIRS = ["web", "B", "docs", ".github", "project"]   # 맨 위 폴더. docs와 .github은 모듈이 아니다
 
 
-def row(name, path, test="true"):
-    return f"| `{name}` | [`{path}/`]({path}/) | 하는 일 | 담당 | 없음 | `{test}` |"
+def row(name, test="true"):
+    return f"| `{name}` | 담당 | `{test}` |"
 
 
 def readme(*rows, before="# 시험\n\n## 모듈\n\n", after="\n\n다음 절\n"):
@@ -26,20 +26,20 @@ def readme(*rows, before="# 시험\n\n## 모듈\n\n", after="\n\n다음 절\n"):
 
 CASES = {
     "표 없음": "# 시험\n\n모듈 표가 없다\n",
-    "하위 모듈": readme(row("web", "web"), row("page1", "web/src/pages/page1"), row("B", "B")),
-    "CRLF": readme(row("web", "web"), row("page1", "web/src/pages/page1")).replace("\n", "\r\n"),
+    "하위 모듈": readme(row("web"), row("web_src_pages_page1"), row("B")),
+    "CRLF": readme(row("web"), row("web_src_pages_page1")).replace("\n", "\r\n"),
     "머리글만 있고 줄 없음": readme(),
     "읽을 수 없는 줄만": readme("| 설명만 있는 줄 |"),
-    "칸이 모자란 줄": readme(row("web", "web"), "| `x` | [`x/`](x/) |"),
-    "폴더에 backtick 없음": readme(row("web", "web"), "| `y` | y/ | 하는 일 | 담당 | 없음 | `true` |"),
-    "이름에 backtick 없음": readme("| web | [`web/`](web/) | 하는 일 | 담당 | 없음 | `true` |"),
-    "이름 안의 빈칸": readme(row("my mod", "web")),
-    "칸 앞뒤 빈칸이 많음": readme("|   `web`   |   [`web/`](web/)   | 하는 일 | 담당 | 없음 | `true` |"),
-    "끝에 /가 없는 폴더": readme("| `web` | [`web`](web) | 하는 일 | 담당 | 없음 | `true` |"),
-    "표 뒤에 다른 표": readme(row("web", "web"), after="\n\n| 다른 | 표 |\n|---|---|\n| `z` | [`z/`](z/) |\n"),
-    "표 바로 뒤 빈 줄 없이 글": readme(row("web", "web"), after="\n표 설명\n"),
-    "끝에 | 없는 줄": readme(row("web", "web")[:-2], row("B", "B")),
-    "줄 앞에 빈칸": readme("  " + row("web", "web")),
+    "칸이 모자란 줄": readme(row("web"), "| `x` | 담당 |"),
+    "이름 칸이 빔": readme(row("web"), "|  | 담당 | `true` |"),
+    "이름에 backtick 없음": readme("| web | 담당 | `true` |"),
+    "이름 안의 빈칸": readme(row("my mod")),
+    "칸 앞뒤 빈칸이 많음": readme("|   `web`   |   담당   |   `true`   |"),
+    "담당이 빔": readme("| `web` |  | `true` |"),
+    "표 뒤에 다른 표": readme(row("web"), after="\n\n| 다른 | 표 | 칸 |\n|---|---|---|\n| `z` | a | b |\n"),
+    "표 바로 뒤 빈 줄 없이 글": readme(row("web"), after="\n표 설명\n"),
+    "끝에 | 없는 줄": readme(row("web")[:-2], row("B")),
+    "줄 앞에 빈칸": readme("  " + row("web")),
 }
 
 

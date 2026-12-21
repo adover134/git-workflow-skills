@@ -35,8 +35,8 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
 ## 팀장
 
 1. **모듈 정하기** ✋: 가장 먼저 묻는다. 인자(`$1`)에 모듈 목록이 있으면 그것을 보이고 확인한다.
-   - 모듈 이름. 영문, 숫자, `_ . -`만 쓴다. `tests`, `docs`, `data`, `models`, `main`, `update-git-workflow`, 점으로 시작하는 이름은 쓸 수 없다. `project`는 설치가 만드는 모듈 관리 모듈(폴더 `project/`, 담당은 설치하는 사람. `gh`에 로그인한 GitHub 아이디)의 이름이다. 저장소 전체에서 겹치면 안 된다. 폴더 경로 전체의 `/`를 `_`로 바꾼 것이다(`web/src/pages/page1`은 `web_src_pages_page1`). 이 이름이 branch 이름이 되므로 `restore_`, `release_`로 시작하거나 `_release_v1.0.0` 같은 글자가 들어간 이름은 쓸 수 없다.
-   - 폴더. 기본은 맨 위의 `<모듈 이름>/`이고, `core_login`처럼 상위 모듈의 이름으로 시작하면 `core/login/`이다. 사이에 모듈이 아닌 폴더가 있으면 경로를 적는다(예: `web_src_pages_page1`의 폴더 `web/src/pages/page1`).
+   - 모듈 이름. 영문, 숫자, `_ . -`만 쓴다. `_`는 폴더 경로의 `/`를 나타내므로 폴더 이름에는 `_`를 쓰지 않는다. `tests`, `docs`, `data`, `models`, `main`, `update-git-workflow`, 점으로 시작하는 이름은 쓸 수 없다. `project`는 설치가 만드는 모듈 관리 모듈(폴더 `project/`, 담당은 설치하는 사람. `gh`에 로그인한 GitHub 아이디)의 이름이다. 저장소 전체에서 겹치면 안 된다. 폴더 경로 전체의 `/`를 `_`로 바꾼 것이다(`web/src/pages/page1`은 `web_src_pages_page1`). 이 이름이 branch 이름이 되므로 `restore_`, `release_`로 시작하거나 `_release_v1.0.0` 같은 글자가 들어간 이름은 쓸 수 없다.
+   - 폴더는 이름에서 정해진다(`web_src_pages_page1`은 `web/src/pages/page1/`). 이름에 `_`가 든 기존 폴더(`my_utils/`)를 모듈로 쓰려면 폴더 이름을 먼저 바꾼다. 설치는 그런 폴더가 모듈 자리와 겹치면 멈춘다.
    - 모듈마다 하는 일 한 줄, 담당자(팀장 본인이 맡는 모듈만 `@아이디`로 적고 나머지는 비워 둔다. 팀원이 clone한 뒤 요청하면 팀장이 `project` branch에서 적는다), 부르는 모듈(의존 방향. 예: `web`이 `core`를 부른다. 서로 부르지 않게 한다).
    - test 명령. 그 모듈의 폴더에서 실행한다. 기본은 `pip install -r requirements.txt pytest && python -m pytest tests`. 다른 언어면 직접 정한다(예: React 페이지 `cd ../../.. && npm ci && npx vitest run src/pages/page1`). `|`와 `` ` ``는 쓸 수 없고 여러 명령은 `&&`로 잇는다. 기본 test가 아니면 뼈대는 그 폴더의 `README.md`만 만든다.
    - 하위 모듈을 두는 React 같은 진입점이면, router가 페이지 폴더를 자동으로 읽게(예: `import.meta.glob('./pages/*/index.tsx')`) 권한다. 페이지를 router 파일에 직접 import하면 페이지를 더할 때마다 진입점 담당의 PR이 필요하고, 페이지를 숨긴 clone에서 build가 깨진다.
@@ -57,11 +57,11 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" lead . - [--with-pr] --dry-run <<'EOF'
    {"modules": [{"name": "core", "role": "계산", "owner": "", "depends": []},
                 {"name": "web", "role": "화면", "owner": "@<팀장>", "depends": ["core"], "test": "npm ci && npm test"},
-                {"name": "web_src_pages_page1", "path": "web/src/pages/page1", "role": "페이지 1", "owner": "",
+                {"name": "web_src_pages_page1", "role": "페이지 1", "owner": "",
                  "test": "cd ../../.. && npm ci && npx vitest run src/pages/page1"}]}
    EOF
    ```
-   `project` 모듈의 담당은 `gh api user`로 읽은 설치하는 사람의 아이디다. 읽지 못하면 명령이 멈추므로 `gh auth login`을 하거나 `--lead=@아이디`를 준다. 이 명령이 만들 폴더 구조와 파일 목록을 출력한다. 기본 test(pytest)인 모듈마다 `README.md`(하는 일, 부르는 모듈, 연결 방법을 적을 자리), `requirements.txt`(가상환경은 모듈마다 따로), `src/.gitkeep`(빈 폴더도 원격에 보이게), `tests/test_layout.py`(모듈마다 test가 하나는 있어야 test.yml이 통과한다)가 생긴다. 다른 test의 모듈에는 `README.md`만 생긴다. `project/`에는 모듈 표 `modules.md`가 생긴다. `test.yml`은 `project/modules.md`의 모듈 표를 읽어 모듈마다 그 폴더에서 test 명령을 돌린다. 맨 위에는 검사 파일, workflow, `.gitignore`, 팀원용 `/module-setup` skill과 그 script, 세션 시작 hook(`.claude/settings.json`)이 생긴다.
+   `project` 모듈의 담당은 `gh api user`로 읽은 설치하는 사람의 아이디다. 읽지 못하면 명령이 멈추므로 `gh auth login`을 하거나 `--lead=@아이디`를 준다. 이 명령이 만들 폴더 구조와 파일 목록을 출력한다. 기본 test(pytest)인 모듈마다 `README.md`(하는 일, 부르는 모듈, 연결 방법을 적을 자리), `requirements.txt`(가상환경은 모듈마다 따로), `src/.gitkeep`(빈 폴더도 원격에 보이게), `tests/test_layout.py`(모듈마다 test가 하나는 있어야 test.yml이 통과한다)가 생긴다. 다른 test의 모듈에는 `README.md`만 생긴다. `project/`에는 모듈 표 `modules.md`(모듈, 담당, test)가 생긴다. 하는 일과 부르는 모듈은 표가 아니라 각 모듈의 `README.md`에 들어간다. `test.yml`은 `project/modules.md`의 모듈 표를 읽어 모듈마다 그 폴더에서 test 명령을 돌린다. 맨 위에는 검사 파일, workflow, `.gitignore`, 팀원용 `/module-setup` skill과 그 script, 세션 시작 hook(`.claude/settings.json`)이 생긴다.
    구조를 보이고 고칠 것을 묻는다. 고치면 JSON을 고쳐 다시 보인다. `확인 필요`로 나온 파일이 있으면 명령이 차이를 보이고 멈춘다. 아래 "이미 있는 파일"대로 정한다.
 5. **구조 만들기**: 같은 JSON으로 같은 명령을 `--dry-run` 없이.
    3단계에서 승인 담당자를 정했으면 `install.py codeowners @<팀장> @<승인담당자>`의 출력을 `.github/CODEOWNERS`로 쓴다. 이미 있으면 덮어쓰지 않고 차이를 보이고 묻는다.
