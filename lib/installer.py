@@ -297,9 +297,6 @@ class Install:
         for name in self.waiting():
             entry = self.mine[name]
             print(f"  가져올지 물을 내 설정: {name} ({entry['date']}, {entry['version']}에서 등록: {entry['reason']})")
-        # 0.25.0부터는 customize로 등록한 것만 남긴다. 그 전의 기록은 남길 파일을 kept나 빈 hash로 적었다
-        if legacy := [*self.before.get("kept", {}), *(p for p, h in self.before.get("files", {}).items() if h is None)]:
-            print("  0.24.0 이하에서 그대로 두기로 적힌 파일(이제 customize로 등록해야 유지됨): " + ", ".join(legacy))
         for name, state in self.states.items():
             if state in (RESTORE, ASK):
                 print(f"\n{name}:\n{self.diff(name)}")

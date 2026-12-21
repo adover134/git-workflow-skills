@@ -153,10 +153,7 @@ def write_settings(names, mods):
     before = path.read_text() if path.exists() else ""
     data = json.loads(before) if before else {}
     deny = deny_rules(names, mods, main_files())
-    if MANAGED.exists():
-        old_managed = set(json.loads(MANAGED.read_text()))
-    else:   # 0.11 이전 형식: 맨 위 폴더 규칙
-        old_managed = {r for r in data.get("permissions", {}).get("deny", []) if re.fullmatch(r"Edit\(/[^/]+/\*\*\)", r)}
+    old_managed = set(json.loads(MANAGED.read_text())) if MANAGED.exists() else set()
     want = {"deny": deny + EXTRA_DENY, "ask": ASK}
     perms = data.setdefault("permissions", {})
     for key in ("deny", "ask"):
@@ -390,11 +387,6 @@ def switch_module(mod):
     if git("status", "--porcelain", "-uno").strip():   # 추적하지 않는 파일(도구의 상태 폴더 등)은 막지 않는다
         sys.exit("commit하지 않은 변경이 있습니다. 먼저 정리합니다")
     git("fetch", "-q", "origin", "main")
-    # git은 core/login이 있으면 core를 만들지 못한다
-    old = git("branch", "--list", f"{mod}/*", "--format=%(refname:short)").split()
-    old += ["origin/" + x.split("refs/heads/")[1] for x in git("ls-remote", "--heads", "origin", f"refs/heads/{mod}/*").splitlines()]
-    if old:
-        sys.exit(f"이전 형식의 branch가 있어 {mod}를 쓸 수 없습니다: {', '.join(old)}. merge하거나 이름을 바꾼 뒤 지웁니다")
     git("fetch", "-q", "origin", f"+refs/heads/{mod}:refs/remotes/origin/{mod}", check=False)   # 아직 push한 적이 없으면 없다
     pushed = git("branch", "-r", "--list", f"origin/{mod}").strip()
     if not git("branch", "--list", mod).strip():

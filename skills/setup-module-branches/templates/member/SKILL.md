@@ -22,7 +22,6 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
 4. **공간 절약** (묻고): 필요한 폴더만 펼칠지. 그렇다면 `python3 .claude/module/setup.py sparse`. 내 모듈, 내가 직접·간접으로 부르는 모듈(모듈 README), 그 모듈들을 담은 상위 모듈(빌드에 필요), 공통 폴더(`.github/`, `tests/`, `docs/`, `.claude/`)를 펼친다. 상위 모듈 안의 다른 하위 모듈은 숨긴다. 부르는 모듈과 상위 모듈은 보이기만 하고 고칠 수 없다. 다른 모듈은 숨겨질 뿐 지워지지 않는다. 숨기려고 폴더를 지우지 않는다. 부르는 모듈이 늘면 세션 시작 때 `refresh`가 더한다.
 5. **test 환경** (묻고): 3단계가 출력한 test 명령을 그 폴더에서 돌려 본다. 기본 test(pytest)면 먼저 `python3 -m venv <폴더>/.venv`를 만들고 그 안에서 돌린다.
 6. **모듈 branch** (묻고): `python3 .claude/module/setup.py branch`. 모듈을 여러 개 맡았으면 `branch <모듈>`. 없으면 최신 main에서 만들고, 있으면 그 branch로 옮겨 원격의 같은 branch와 최신 main을 합친다.
-   - "이전 형식의 branch가 있어"로 멈추면 나온 branch(예: `api/login`)에 merge되지 않은 작업이 있는지 본다. 있으면 `git branch -m api/login api`로 이름을 바꾸거나 작업을 옮기고, 지우는 것은 승인을 받는다.
 7. **보고**: 내 모듈, push 전 검사, 지금 branch를 보이고 매일 하는 순서를 알린다.
    ```bash
    python3 .claude/module/setup.py branch           # 작업을 시작할 때마다. 내 모듈 branch에 최신 main을 합친다

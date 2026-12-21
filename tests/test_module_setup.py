@@ -113,17 +113,6 @@ def test_branch_stops_on_conflict(repo):
     assert "core/a.py" in out.stderr
 
 
-@pytest.mark.parametrize("pushed", [False, True])
-def test_branch_names_of_the_old_form_are_reported(repo, pushed):
-    run(repo, "git", "branch", "core/login", "main")
-    if pushed:
-        run(repo, "git", "push", "-q", "--no-verify", "origin", "core/login")
-        run(repo, "git", "branch", "-q", "-D", "core/login")
-    out = member(repo, "branch", check=False)
-    assert out.returncode == 1
-    assert "core/login" in out.stderr
-
-
 def test_modules_lists_name_folder_and_owner(repo):
     assert "core\tcore/\t담당: @a" in member(repo, "modules").stdout.splitlines()
 

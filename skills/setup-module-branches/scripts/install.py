@@ -213,7 +213,7 @@ def install(repo, spec, with_pr, argv, update):
 
 def update_modules(repo, argv):
     """설치한 저장소를 지금 plugin 버전에 맞춘다."""
-    # 설치 기록이 없어도 된다. AI 리뷰를 넣었는지는 파일로, 모듈은 모듈 표로 안다
+    # 저장소의 기록을 지워도 고칠 수 있게, 기록이 없으면 AI 리뷰를 넣었는지는 파일로, 모듈은 모듈 표로 안다
     args = known_args(repo, "setup-module-branches")
     if not (repo / "guard.sh").exists() and args is None:
         die("setup-module-branches를 설치한 적이 없는 저장소입니다")
