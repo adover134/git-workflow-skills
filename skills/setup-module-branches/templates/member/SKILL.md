@@ -48,7 +48,7 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
 팀장(저장소 소유자)만 한다. `setup.py add`는 `gh`에 로그인한 아이디가 저장소 소유자가 아니면 멈춘다. 팀원은 필요한 모듈을 팀장에게 요청한다. 새 모듈은 `project` branch의 PR로 main에 들어간다. 새 모듈의 branch는 merge된 뒤에 `setup.py branch`로 최신 main에서 만든다. `project`에서 갈라지면 `project/`의 변경까지 함께 올라가 guard가 막는다.
 
 1. **정하기** (묻고): 모듈 이름(폴더 경로의 `/`를 `_`로 바꾼 것. 폴더 이름은 영문, 숫자, `. -`만 쓰고 `_`는 쓰지 않는다. 저장소 전체에서 겹치지 않게), 하는 일 한 줄, 담당(본인이 맡으면 본인의 `@아이디`, 아니면 비움), 부르는 모듈(main에 있는 모듈만. 서로 부르지 않게 한다), test 명령(기본 pytest. `|`와 `` ` ``는 쓰지 않는다). `python3 .claude/module/setup.py modules`로 지금 모듈을 보인다.
-2. **만들기** (승인 받고): `python3 .claude/module/setup.py add <모듈> "<하는 일>" [--owner <담당>] [--depends <부르는 모듈,...>] [--test "<test 명령>"]`.
+2. **만들기** (승인 받고): `python3 .claude/module/setup.py add <모듈> "<하는 일>" [--owner <담당>] [--depends <부르는 모듈(이 모듈이 import하는 모듈),...>] [--test "<test 명령>"]`.
    폴더는 이름에서 정해진다(`web_src_pages_page3`은 `web/src/pages/page3`). 하는 일과 부르는 모듈은 그 폴더의 `README.md`에 적힌다. `--test` 기본값은 pytest이고, 그 모듈의 폴더에서 실행한다.
    `project` branch로 옮겨 원격의 `project`와 최신 main을 합치고 다음을 쓴다. commit은 하지 않는다.
    - 기본 test면 `<폴더>/README.md`, `requirements.txt`, `src/.gitkeep`, `tests/test_layout.py`. 다른 test면 `<폴더>/README.md`만

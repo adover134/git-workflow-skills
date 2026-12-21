@@ -37,7 +37,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
 1. **모듈 정하기** ✋: 가장 먼저 묻는다. 인자(`$1`)에 모듈 목록이 있으면 그것을 보이고 확인한다.
    - 모듈 이름. 영문, 숫자, `_ . -`만 쓴다. `_`는 폴더 경로의 `/`를 나타내므로 폴더 이름에는 `_`를 쓰지 않는다. `tests`, `docs`, `data`, `models`, `main`, `update-git-workflow`, 점으로 시작하는 이름은 쓸 수 없다. `project`는 설치가 만드는 모듈 관리 모듈(폴더 `project/`, 담당은 설치하는 사람. `gh`에 로그인한 GitHub 아이디)의 이름이다. 저장소 전체에서 겹치면 안 된다. 폴더 경로 전체의 `/`를 `_`로 바꾼 것이다(`web/src/pages/page1`은 `web_src_pages_page1`). 이 이름이 branch 이름이 되므로 `restore_`, `release_`로 시작하거나 `_release_v1.0.0` 같은 글자가 들어간 이름은 쓸 수 없다.
    - 폴더는 이름에서 정해진다(`web_src_pages_page1`은 `web/src/pages/page1/`). 이름에 `_`가 든 기존 폴더(`my_utils/`)를 모듈로 쓰려면 폴더 이름을 먼저 바꾼다. 설치는 그런 폴더가 모듈 자리와 겹치면 멈춘다.
-   - 모듈마다 하는 일 한 줄, 담당자(팀장 본인이 맡는 모듈만 `@아이디`로 적고 나머지는 비워 둔다. 팀원이 clone한 뒤 요청하면 팀장이 `project` branch에서 적는다), 부르는 모듈(의존 방향. 예: `web`이 `core`를 부른다. 서로 부르지 않게 한다).
+   - 모듈마다 하는 일 한 줄, 담당자(팀장 본인이 맡는 모듈만 `@아이디`로 적고 나머지는 비워 둔다. 팀원이 clone한 뒤 요청하면 팀장이 `project` branch에서 적는다), 부르는 모듈(이 모듈의 code가 import하는 모듈. 예: `web`의 code가 `core`를 import하면 `web`이 `core`를 부른다. 서로 부르지 않게 한다).
    - test 명령. 그 모듈의 폴더에서 실행한다. 기본은 `pip install -r requirements.txt pytest && python -m pytest tests`. 다른 언어면 직접 정한다(예: React 페이지 `cd ../../.. && npm ci && npx vitest run src/pages/page1`). `|`와 `` ` ``는 쓸 수 없고 여러 명령은 `&&`로 잇는다. 기본 test가 아니면 뼈대는 그 폴더의 `README.md`만 만든다.
    - 하위 모듈을 두는 React 같은 진입점이면, router가 페이지 폴더를 자동으로 읽게(예: `import.meta.glob('./pages/*/index.tsx')`) 권한다. 페이지를 router 파일에 직접 import하면 페이지를 더할 때마다 진입점 담당의 PR이 필요하고, 페이지를 숨긴 clone에서 build가 깨진다.
 2. **확인**
