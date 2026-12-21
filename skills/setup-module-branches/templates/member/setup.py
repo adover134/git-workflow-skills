@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skeleton import (NAME, add_readme_row, default_path, inside, module, module_files,  # noqa: E402
+from skeleton import (TABLE_FILE, NAME, add_readme_row, default_path, inside, module, module_files,  # noqa: E402
                       modules_of, name_problems, needed_modules, owner, problems, read_table, readme_row, set_owner)
 
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or ".")
@@ -41,8 +41,24 @@ def modules(fetch=True):
     """main의 모듈 목록을 반환한다."""
     if fetch:
         git("fetch", "-q", "origin", "main")
-    return modules_of(git("show", "origin/main:README.md", check=False),
-                      git("ls-tree", "-d", "--name-only", "origin/main").split())
+    return modules_of(main_table(), git("ls-tree", "-d", "--name-only", "origin/main").split())
+
+
+def main_table():
+    """main의 모듈 표가 든 글을 반환한다."""
+    for f in (TABLE_FILE, "README.md"):
+        text = git("show", f"origin/main:{f}", check=False)
+        if read_table(text) is not None:
+            return text
+    return ""
+
+
+def table_path():
+    """이 branch의 모듈 표 파일을 반환한다. 표가 없으면 멈춘다."""
+    for f in (TABLE_FILE, "README.md"):
+        if (ROOT / f).exists() and read_table((ROOT / f).read_text()) is not None:
+            return ROOT / f
+    sys.exit(f"{TABLE_FILE}에 모듈 표가 없습니다. 표를 먼저 만듭니다")
 
 
 def main_files():
@@ -226,9 +242,8 @@ def add(argv):
     if not path:
         sys.exit(f"{a.name}의 폴더를 이름만으로 정할 수 없습니다. --path로 적습니다")
     new = module(a.name, path, a.role, a.owner, [d for d in a.depends.split(",") if d], a.test)
-    readme = git("show", "origin/main:README.md", check=False)
-    if "/" in new["path"] and add_readme_row(readme, "") is None:
-        sys.exit("README에 모듈 표가 없어 하위 모듈을 적을 곳이 없습니다. 표를 먼저 만듭니다")
+    if "/" in new["path"] and not main_table():
+        sys.exit(f"{TABLE_FILE}에 모듈 표가 없어 하위 모듈을 적을 곳이 없습니다. 표를 먼저 만듭니다")
     bad = problems(mods + [new]) + name_problems(new)
     if bad:
         sys.exit("\n".join(bad))
@@ -242,12 +257,13 @@ def add(argv):
         path.parent.mkdir(parents=True, exist_ok=True)
         if body is not None or not path.exists():
             path.write_text(body or "")
-    text = add_readme_row((ROOT / "README.md").read_text(), readme_row(new)) if (ROOT / "README.md").exists() else None
+    table = table_path() if main_table() else None
+    text = add_readme_row(table.read_text(), readme_row(new)) if table else None
     if text:
-        (ROOT / "README.md").write_text(text)
+        table.write_text(text)
     print(f"branch {PROJECT} (원격의 {PROJECT}와 최신 main을 합침). commit하지 않았다")
     print("만든 것: " + ", ".join(module_files(new)))
-    print("고친 것: README.md의 모듈 표" if text else f"README.md에 모듈 표가 없어 이 줄을 넣지 못했습니다: {readme_row(new)}")
+    print(f"고친 것: {table.relative_to(ROOT)}의 모듈 표" if text else f"{TABLE_FILE}에 모듈 표가 없어 이 줄을 넣지 못했습니다: {readme_row(new)}")
 
 
 def known(names, mods):
@@ -266,9 +282,8 @@ def claim(argv):
         sys.exit(f"<모듈>=@<GitHub 아이디>로 적습니다: {', '.join(bad)}")
     who = dict(x.split("=") for x in a.pairs)
     mods = modules()
-    readme = git("show", "origin/main:README.md", check=False)
-    if read_table(readme) is None:
-        sys.exit("README에 모듈 표가 없어 담당을 적을 곳이 없습니다. 표를 먼저 만듭니다")
+    if not main_table():
+        sys.exit(f"{TABLE_FILE}에 모듈 표가 없어 담당을 적을 곳이 없습니다. 표를 먼저 만듭니다")
     todo = [m for m in known(list(who), mods) if m["owner"] != who[m["name"]]]
     if not todo:
         return print(f"main의 모듈 표에 이미 그렇게 적혀 있습니다: {', '.join(a.pairs)}. 담당은 setup <모듈>을 합니다")
@@ -276,19 +291,20 @@ def claim(argv):
     if taken and not a.replace:
         sys.exit("이미 담당이 있습니다: " + ", ".join(taken) + ". 본인이면 그대로 setup을 하고, 담당을 바꾸기로 했으면 --replace를 붙입니다")
     switch_module(PROJECT)
-    readme = (ROOT / "README.md").read_text()   # project branch에 쌓인 다른 변경을 남긴다
+    table = table_path()
+    text = table.read_text()   # project branch에 쌓인 다른 변경을 남긴다
     for m in todo:
-        readme = set_owner(readme, m["name"], who[m["name"]])
-    (ROOT / "README.md").write_text(readme)
+        text = set_owner(text, m["name"], who[m["name"]])
+    table.write_text(text)
     print(f"branch {PROJECT} (원격의 {PROJECT}와 최신 main을 합침). commit하지 않았다")
-    print("고친 것: README.md의 모듈 표. " + ", ".join(f"{m['name']}의 담당 {m['owner'] or '없음'} -> {who[m['name']]}" for m in todo))
+    print(f"고친 것: {table.relative_to(ROOT)}의 모듈 표. " + ", ".join(f"{m['name']}의 담당 {m['owner'] or '없음'} -> {who[m['name']]}" for m in todo))
 
 
 def setup(names):
     mods = modules()
     picked = known(names, mods)
     empty = [m["name"] for m in picked if not m["owner"]]
-    if empty and read_table(git("show", "origin/main:README.md", check=False)) is not None:
+    if empty and main_table():
         sys.exit(f"main의 모듈 표에 담당이 없습니다: {', '.join(empty)}. 팀장에게 담당을 적어 달라고 요청하고, 그 PR이 merge된 뒤에 합니다")
     hook, _ = install_hook()
     write_settings(names, mods)

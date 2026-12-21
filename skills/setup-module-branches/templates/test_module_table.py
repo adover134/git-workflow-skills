@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -12,7 +13,7 @@ from skeleton import TABLE_HEAD, TABLE_RULE, modules_of  # noqa: E402
 ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
        "HOME": "/tmp", "PATH": "/usr/bin:/bin:/usr/local/bin", "LC_ALL": "C"}
-DIRS = ["web", "B", "docs", ".github"]   # 맨 위 폴더. docs와 .github은 모듈이 아니다
+DIRS = ["web", "B", "docs", ".github", "project"]   # 맨 위 폴더. docs와 .github은 모듈이 아니다
 
 
 def row(name, path, test="true"):
@@ -51,15 +52,36 @@ def guard_modules(repo):
     return [tuple(line.split("\t")) for line in out.splitlines() if line]
 
 
+def skeleton_modules(repo):
+    """skeleton.py matrix가 읽은 모듈을 반환한다."""
+    out = subprocess.run([sys.executable, str(ROOT / ".claude/module/skeleton.py"), "matrix"], cwd=repo, env=ENV,
+                         capture_output=True, text=True, check=True).stdout
+    return [(m["name"], m["path"]) for m in json.loads(out)["include"]]
+
+
+def commit(repo, files):
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, env=ENV, check=True)
+    for d in DIRS:
+        (repo / d).mkdir()
+        (repo / d / "a.txt").write_text("a\n")
+    for rel, text in files.items():
+        (repo / rel).write_bytes(text.encode())
+    subprocess.run(["git", "add", "-A"], cwd=repo, env=ENV, check=True)
+    subprocess.run(["git", "commit", "-qm", "표"], cwd=repo, env=ENV, check=True)
+
+
 @pytest.mark.parametrize("name", CASES)
 def test_guard_and_skeleton_read_the_same_table(tmp_path, name):
-    text = CASES[name]
-    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, env=ENV, check=True)
-    for d in DIRS:
-        (tmp_path / d).mkdir()
-        (tmp_path / d / "a.txt").write_text("a\n")
-    (tmp_path / "README.md").write_bytes(text.encode())
-    subprocess.run(["git", "add", "-A"], cwd=tmp_path, env=ENV, check=True)
-    subprocess.run(["git", "commit", "-qm", "표"], cwd=tmp_path, env=ENV, check=True)
-    python = [(m["name"], m["path"]) for m in modules_of(text, DIRS)]
-    assert guard_modules(tmp_path) == python
+    commit(tmp_path, {"project/modules.md": CASES[name]})
+    assert guard_modules(tmp_path) == skeleton_modules(tmp_path)
+    assert skeleton_modules(tmp_path) == [(m["name"], m["path"]) for m in modules_of(CASES[name], DIRS)]
+
+
+@pytest.mark.parametrize("files, want", [
+    ({"README.md": readme(row("web", "web"))}, [("web", "web")]),   # 0.27.0 이하는 README에 표가 있다
+    ({"README.md": readme(row("web", "web")), "project/modules.md": readme(row("B", "B"))}, [("B", "B")]),
+    ({"README.md": readme(row("web", "web")), "project/modules.md": "표 없음\n"}, [("web", "web")]),
+])
+def test_table_file_comes_before_readme(tmp_path, files, want):
+    commit(tmp_path, files)
+    assert guard_modules(tmp_path) == skeleton_modules(tmp_path) == want

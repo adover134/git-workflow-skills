@@ -10,8 +10,9 @@ CHECKS=" guard.sh review.py .github/ .githooks/ .claude/ "   # 검사 파일. up
 PROJECT=project                                           # 모듈 표와 모듈 추가를 맡는 모듈
 HEAD_ROW="| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 
-modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". README의 모듈 표, 표가 없으면 맨 위 폴더
-  table=$(git show "$1:README.md" 2>/dev/null | awk -v head="$HEAD_ROW" '
+modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표(옮기기 전이면 README의 표), 표가 없으면 맨 위 폴더
+  for f in project/modules.md README.md; do
+    table=$(git show "$1:$f" 2>/dev/null | awk -v head="$HEAD_ROW" '
     { sub(/\r$/, "") }
     $0 == head { on = 1; getline; next }
     on && /^\|/ { line = $0; gsub(/^[ \t]*\|+|\|+[ \t]*$/, "", line)   # 줄 앞뒤의 | 를 떼고 칸으로 나눈다
@@ -19,7 +20,8 @@ modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". README의 모듈 표, �
                   n = c[1]; gsub(/^[ `]+|[ `]+$/, "", n)     # 이름 앞뒤의 빈칸과 backtick만 뗀다
                   if (match(c[2], /`[^`]+`/)) { p = substr(c[2], RSTART + 1, RLENGTH - 2); sub(/\/$/, "", p); print n "\t" p } next }
     on { exit }') || true
-  if [ -n "$table" ]; then echo "$table"; return; fi
+    if [ -n "$table" ]; then echo "$table"; return; fi
+  done
   git ls-tree -d --full-tree --name-only "$1" | while read -r d; do
     [[ $d == .* || $COMMON == *" $d "* ]] || printf '%s\t%s\n' "$d" "$d"
   done

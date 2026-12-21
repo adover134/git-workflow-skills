@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: "[lead [모듈,...] | member]"
 ---
 
-모듈마다 폴더 하나와 branch 하나를 맡고, branch 이름은 모듈 이름과 같다(`core` branch는 core의 폴더와 공통 파일을 바꾼다). 모듈의 release branch `core_release_v1.0.0`은 담당이, main의 release branch `release_v1.0.0`은 팀장이 `/release-version`으로 만든다. branch 이름에 `/`를 쓰지 않는다. git은 `core`와 `core/login`을 함께 만들지 못하기 때문이다. 모듈의 폴더는 README의 모듈 표에 적는다. 작업을 나눠 맡을 때는 모듈 안에 하위 모듈을 둔다. 모듈 이름은 폴더 경로 전체의 `/`를 `_`로 바꾼 것이다(`core/login/` 폴더는 `core_login` 모듈). 예: React 진입점 `web/` 안에 페이지 `web/src/pages/page1/`(`web_src_pages_page1`), `web/src/pages/page2/`(`web_src_pages_page2`)를 각자 맡는다. 파일의 담당은 그 파일을 담은 가장 깊은 모듈이라, `web/`의 담당도 페이지 폴더는 바꿀 수 없다. 공통 파일(모듈 폴더도 `project/`도 검사 파일도 아닌 파일. README, `docs/`, `tests/` 등)은 어느 모듈 branch에서나 바꾼다. 문서는 개발자가 code와 같은 PR에서 고치기 때문이다. 검사 파일(`guard.sh`, `review.py`, `.github/`, `.githooks/`, `.claude/`)은 plugin 업데이트의 `update-git-workflow` branch만 바꾼다. 모듈 표, 모듈 추가, 담당 정하기는 `project` 모듈(폴더 `project/`, 담당 팀장)의 일이고 `project` branch로 한다. 표에 없는 모듈 이름의 branch는 막힌다. 모듈이 사라지면 그 담당의 권한도 사라지므로, 모듈 폴더가 통째로 사라지는 변경은 어느 branch든 막고, 표에서 모듈을 지우거나 폴더를 바꾸는 변경은 `restore_main`에서만 받는다. 사고 복구는 모듈 하나면 `restore_<모듈>`(그 안의 하위 모듈 포함), 여러 모듈이면 `restore_main`으로 하고, merge는 승인자가 확인한다.
+모듈마다 폴더 하나와 branch 하나를 맡고, branch 이름은 모듈 이름과 같다(`core` branch는 core의 폴더와 공통 파일을 바꾼다). 모듈의 release branch `core_release_v1.0.0`은 담당이, main의 release branch `release_v1.0.0`은 팀장이 `/release-version`으로 만든다. branch 이름에 `/`를 쓰지 않는다. git은 `core`와 `core/login`을 함께 만들지 못하기 때문이다. 모듈의 폴더는 `project/modules.md`의 모듈 표에 적고, README에는 그 link만 둔다. 작업을 나눠 맡을 때는 모듈 안에 하위 모듈을 둔다. 모듈 이름은 폴더 경로 전체의 `/`를 `_`로 바꾼 것이다(`core/login/` 폴더는 `core_login` 모듈). 예: React 진입점 `web/` 안에 페이지 `web/src/pages/page1/`(`web_src_pages_page1`), `web/src/pages/page2/`(`web_src_pages_page2`)를 각자 맡는다. 파일의 담당은 그 파일을 담은 가장 깊은 모듈이라, `web/`의 담당도 페이지 폴더는 바꿀 수 없다. 공통 파일(모듈 폴더도 `project/`도 검사 파일도 아닌 파일. README, `docs/`, `tests/` 등)은 어느 모듈 branch에서나 바꾼다. 문서는 개발자가 code와 같은 PR에서 고치기 때문이다. 검사 파일(`guard.sh`, `review.py`, `.github/`, `.githooks/`, `.claude/`)은 plugin 업데이트의 `update-git-workflow` branch만 바꾼다. 모듈 표, 모듈 추가, 담당 정하기는 `project` 모듈(폴더 `project/`, 담당 팀장)의 일이고 `project` branch로 한다. 표에 없는 모듈 이름의 branch는 막힌다. 모듈이 사라지면 그 담당의 권한도 사라지므로, 모듈 폴더가 통째로 사라지는 변경은 어느 branch든 막고, 표에서 모듈을 지우거나 폴더를 바꾸는 변경은 `restore_main`에서만 받는다. 사고 복구는 모듈 하나면 `restore_<모듈>`(그 안의 하위 모듈 포함), 여러 모듈이면 `restore_main`으로 하고, merge는 승인자가 확인한다.
 검사와 test, AI 리뷰는 GitHub의 컴퓨터에서 돈다. merge 여부는 사람이 정하고, 승인한 뒤에는 검사가 끝나면 GitHub이 merge한다.
 
 ## 팀장과 팀원
@@ -20,7 +20,7 @@ argument-hint: "[lead [모듈,...] | member]"
 - **팀원은 clone한 폴더에서 Claude Code를 열기만 하면 된다.** 세션 시작 hook이 "맡은 모듈이 아직 없다"고 알리고, Claude가 모듈을 물어 `/module-setup`을 실행한다. 폴더 신뢰 창에서 신뢰해야 hook이 돈다.
 - **팀장도 모듈을 맡을 수 있다.** 팀장 12단계에서 팀원과 같은 설정을 자기 clone에 한다.
 - **팀원이 설정하지 않아도 규칙은 지켜진다.** 남의 폴더를 바꾼 PR은 GitHub의 `guard`가 막고 merge되지 않는다. 팀원 설정은 그것을 push 전에 내 컴퓨터에서 먼저 알려 준다.
-- **처음에 모든 모듈을 정하지 않아도 된다.** 아는 모듈만으로 시작하고, 나중에 누구나 `/module-setup add <모듈>`로 더한다. 모듈 목록은 README의 모듈 표 한 곳에만 있다.
+- **처음에 모든 모듈을 정하지 않아도 된다.** 아는 모듈만으로 시작하고, 나중에 누구나 `/module-setup add <모듈>`로 더한다. 모듈 목록은 `project/modules.md`의 모듈 표 한 곳에만 있다.
 - **Claude Code를 쓰지 않는 팀원**은 `python3 .claude/module/setup.py setup <내 모듈>`을 직접 실행한다.
 
 script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `install.py`). 각 단계의 결과를 보이고, ✋ 표시가 있는 단계에서는 멈추고 승인을 받는다.
@@ -55,17 +55,18 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    1단계의 답을 설계 JSON으로 만들어 stdin으로 넘긴다. 파일로 저장하지 않는다.
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/scripts/install.py" lead . - [--with-pr] --dry-run <<'EOF'
-   {"modules": [{"name": "core", "role": "계산", "owner": "", "depends": []},
+   {"lead": "@<팀장>",
+    "modules": [{"name": "core", "role": "계산", "owner": "", "depends": []},
                 {"name": "web", "role": "화면", "owner": "@<팀장>", "depends": ["core"], "test": "npm ci && npm test"},
                 {"name": "web_src_pages_page1", "path": "web/src/pages/page1", "role": "페이지 1", "owner": "",
                  "test": "cd ../../.. && npm ci && npx vitest run src/pages/page1"}]}
    EOF
    ```
-   이 명령이 만들 폴더 구조와 파일 목록을 출력한다. 기본 test(pytest)인 모듈마다 `README.md`(하는 일, 부르는 모듈, 연결 방법을 적을 자리), `requirements.txt`(가상환경은 모듈마다 따로), `src/.gitkeep`(빈 폴더도 원격에 보이게), `tests/test_layout.py`(모듈마다 test가 하나는 있어야 test.yml이 통과한다)가 생긴다. 다른 test의 모듈에는 `README.md`만 생긴다. `test.yml`은 README의 모듈 표를 읽어 모듈마다 그 폴더에서 test 명령을 돌린다. 맨 위에는 검사 파일, workflow, `.gitignore`, 팀원용 `/module-setup` skill과 그 script, 세션 시작 hook(`.claude/settings.json`)이 생긴다.
+   이 명령이 만들 폴더 구조와 파일 목록을 출력한다. 기본 test(pytest)인 모듈마다 `README.md`(하는 일, 부르는 모듈, 연결 방법을 적을 자리), `requirements.txt`(가상환경은 모듈마다 따로), `src/.gitkeep`(빈 폴더도 원격에 보이게), `tests/test_layout.py`(모듈마다 test가 하나는 있어야 test.yml이 통과한다)가 생긴다. 다른 test의 모듈에는 `README.md`만 생긴다. `project/`에는 모듈 표 `modules.md`가 생긴다. `test.yml`은 `project/modules.md`의 모듈 표를 읽어 모듈마다 그 폴더에서 test 명령을 돌린다. 맨 위에는 검사 파일, workflow, `.gitignore`, 팀원용 `/module-setup` skill과 그 script, 세션 시작 hook(`.claude/settings.json`)이 생긴다.
    구조를 보이고 고칠 것을 묻는다. 고치면 JSON을 고쳐 다시 보인다. `확인 필요`로 나온 파일이 있으면 명령이 차이를 보이고 멈춘다. 아래 "이미 있는 파일"대로 정한다.
 5. **구조 만들기**: 같은 JSON으로 같은 명령을 `--dry-run` 없이.
    3단계에서 승인 담당자를 정했으면 `install.py codeowners @<팀장> @<승인담당자>`의 출력을 `.github/CODEOWNERS`로 쓴다. 이미 있으면 덮어쓰지 않고 차이를 보이고 묻는다.
-6. **README.md와 CLAUDE.md** ✋: 4단계가 출력한 "모듈" 절(모듈 표)을 `README.md`에, "모듈 규칙" 절을 `CLAUDE.md`에 더할 diff를 보이고, 승인을 받은 뒤 고친다. 파일이 없으면 새로 만든다.
+6. **README.md와 CLAUDE.md** ✋: 4단계가 출력한 모듈 표 link 한 줄을 `README.md`에, "모듈 규칙" 절을 `CLAUDE.md`에 더할 diff를 보이고, 승인을 받은 뒤 고친다. 파일이 없으면 새로 만든다.
 7. **test**
    - `python3 -m pytest tests -q` (guard 시험과 모듈 표 읽기 시험)
    - 검사가 무언가를 잡는지도 본다: `guard.sh`의 모듈 밖 검사를 끄고 돌리면 실패해야 한다. 끝나면 template에서 되돌리고 `cmp`로 같은지 본다.
@@ -95,7 +96,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - 팀원에게 전할 것: 저장소를 clone하고 그 폴더에서 Claude Code를 연다. Claude가 맡을 모듈을 묻고 팀장에게 보낼 요청을 만든다(plugin 설치는 필요 없다). 팀장이 `project` branch에서 적고 그 PR이 merge되면 담당이 확정된다.
    - 모듈마다 `README.md`의 "연결 방법"을 담당자가 채운다.
    - 확인 방법: 모듈 branch에서 다른 모듈 파일을 하나 바꿔 PR을 열면 `guard`가 막아야 한다. 자기 폴더만 바꾼 PR은 검사가 모두 통과해야 한다.
-   - 나중에 모듈이나 팀원이 늘면: 새 모듈은 누구나 `/module-setup add <모듈>`로 `project` branch의 PR을 만든다(뼈대와 README의 모듈 표. `test.yml`은 표를 읽으므로 고치지 않는다). 새 팀원은 clone하고 `/module-setup`. 기존 팀원의 금지 목록은 다음 세션을 열 때 main에 맞춰진다.
+   - 나중에 모듈이나 팀원이 늘면: 새 모듈은 누구나 `/module-setup add <모듈>`로 `project` branch의 PR을 만든다(뼈대와 모듈 표의 한 줄. `test.yml`은 표를 읽으므로 고치지 않는다). 새 팀원은 clone하고 `/module-setup`. 기존 팀원의 금지 목록은 다음 세션을 열 때 main에 맞춰진다.
 12. **팀장의 모듈** ✋: 팀장도 모듈을 맡는지 묻는다. 맡으면 모듈 표에 담당으로 적혀 있는지 본다. 비어 있으면 `claim`으로 `project` branch에서 적고 PR부터 만든다. 적혀 있으면 `python3 .claude/module/setup.py setup <모듈>`을 실행하고, 모듈 branch를 만들지 묻는다(`python3 .claude/module/setup.py branch <모듈>`). 이후 팀장도 main이 아니라 `<모듈>` branch와 PR로 일한다.
 
 ## 이미 있는 파일

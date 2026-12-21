@@ -58,7 +58,7 @@ def repo(tmp_path, monkeypatch):
     run(repo, "git", "config", "core.hooksPath", ".githooks")
     run(repo, "git", "commit", "-q", "--allow-empty", "-m", "시작")
     out = run(repo, sys.executable, str(INSTALL), "lead", ".", "-", stdin=json.dumps(SPEC)).stdout
-    (repo / "README.md").write_text("# 시험\n\n" + out.split("README.md에 더할 절:\n")[1])
+    (repo / "README.md").write_text("# 시험\n\n" + out.split("README.md에 더할 줄:\n")[1])
     run(repo, "git", "add", "-A")
     run(repo, "git", "commit", "-qm", "뼈대")
     run(repo, "git", "push", "-q", "origin", "main")
@@ -126,17 +126,18 @@ def test_sub_module_goes_inside_the_parent(repo):
     member(repo, "add", "core_login", "로그인")
     assert current(repo) == "project"
     assert (repo / "core/login/README.md").exists()
-    assert "| `core_login` | [`core/login/`]" in (repo / "README.md").read_text()
+    assert "| `core_login` | [`core/login/`]" in (repo / "project/modules.md").read_text()
 
 
 def test_owner_is_written_on_the_project_branch(repo):
     member(repo, "claim", "web=@c", "--replace")
     assert current(repo) == "project"
-    assert "| `web` | [`web/`](web/) | 화면 | @c |" in (repo / "README.md").read_text()
+    assert "| `web` | [`web/`](web/) | 화면 | @c |" in (repo / "project/modules.md").read_text()
 
 
 def test_installer_adds_the_project_module(repo):
-    assert "| `project` | [`project/`](project/) |" in (repo / "README.md").read_text()
+    assert "| `project` | [`project/`](project/) |" in (repo / "project/modules.md").read_text()
+    assert "(project/modules.md)" in (repo / "README.md").read_text()
     assert (repo / "project").is_dir()
 
 

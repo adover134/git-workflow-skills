@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
 jobs:
-  # README의 모듈 표에서 모듈마다 폴더와 test 명령을 읽는다(표가 없으면 맨 위 폴더마다 pytest)
+  # project/modules.md의 모듈 표에서 모듈마다 폴더와 test 명령을 읽는다(표가 없으면 맨 위 폴더마다 pytest)
   plan:
     runs-on: ubuntu-latest
     outputs:

@@ -25,7 +25,9 @@ SPEC_FORMAT = """
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(HERE / "member"))
 from installer import Install, known_args, saved, write  # noqa: E402
-from skeleton import PY_TEST, default_path, module, module_files, name_problems, problems, read_table, table_section  # noqa: E402
+from skeleton import PY_TEST, default_path, module, module_files, name_problems, problems, read_table, table_section, TABLE_FILE  # noqa: E402
+
+README_LINE = f"모듈과 담당은 [모듈 표]({TABLE_FILE})에 있다."
 
 
 def die(msg):
@@ -54,7 +56,7 @@ def load_spec(path):
 
 
 def tree(mods, with_pr):
-    lines = [".", "├── README.md            프로젝트와 모듈 표(모듈, 폴더, 부르는 모듈, test)", "├── CLAUDE.md            모듈 규칙",
+    lines = [".", "├── README.md            프로젝트 소개와 모듈 표의 link", "├── CLAUDE.md            모듈 규칙",
              "├── .gitignore", "├── guard.sh             모듈 경계 검사",
              "├── tests/test_guard.py  guard.sh의 test",
              "├── tests/test_module_table.py  guard.sh와 skeleton.py가 모듈 표를 같게 읽는지",
@@ -73,13 +75,16 @@ def tree(mods, with_pr):
                       f"{pad}├── requirements.txt 이 모듈의 가상환경({m['path']}/.venv)에 설치",
                       f"{pad}├── src/.gitkeep     code를 둘 곳",
                       f"{pad}└── tests/test_layout.py"]
+        elif m["path"] == "project":
+            lines += [f"{pad}├── README.md        역할",
+                      f"{pad}└── modules.md       모듈 표(모듈, 폴더, 담당, 부르는 모듈, test)"]
         else:
             lines.append(f"{pad}└── README.md        역할, 연결 방법. test: {m['test']}")
     return "\n".join(lines)
 
 
-def readme_section(mods):
-    return ("## 모듈\n\n" + table_section(mods) +
+def modules_doc(mods):
+    return ("# 모듈\n\n" + table_section(mods) +
             "\n\n모듈마다 branch가 하나이고 이름은 모듈 이름과 같다(release는 `<모듈>_release_vA.B.C`). 그 branch는 그 모듈의 폴더만 바꾸고, "
             "폴더 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 공통 파일(모듈 폴더도 `project/`도 검사 파일도 아닌 파일)은 어느 모듈 branch에서나 바꾼다. 모듈 추가와 담당 정하기는 `project` branch로 한다. "
             "test는 그 모듈의 폴더에서 실행한다.\n")
@@ -91,7 +96,7 @@ def text(name):
 
 def claude_section(first):
     return (text("claude_section.md")
-            .replace("(`A` branch는 A 모듈의 폴더만 고친다)", f"(`{first['name']}` branch는 {first['name']} 모듈의 폴더만 고친다)")
+            .replace("(`A` branch는 A 모듈의 폴더와 공통 파일만 고친다)", f"(`{first['name']}` branch는 {first['name']} 모듈의 폴더와 공통 파일만 고친다)")
             .replace("`git add A/`", f"`git add {first['path']}/`"))
 
 
@@ -135,6 +140,8 @@ def new_module_files(repo, spec):
             path = repo / name
             if not path.exists() and not (path.name == ".gitkeep" and path.parent.is_dir() and any(path.parent.iterdir())):
                 out[name] = body or ""
+    if not (repo / TABLE_FILE).exists():
+        out[TABLE_FILE] = modules_doc(spec)
     return out
 
 
@@ -167,20 +174,20 @@ def install(repo, spec, with_pr, argv, update):
             write(path, old + ("" if not old or old.endswith("\n") else "\n") + "\n".join(add) + "\n")
         job.write()
     if spec:
-        print("\nCLAUDE.md의 절:\n" + claude_section(spec[0]))
+        print("\nCLAUDE.md의 절:\n" + claude_section(next((m for m in spec if m["name"] != "project"), spec[0])))
     if not update:
-        print("\nREADME.md에 더할 절:\n" + readme_section(spec))
+        print(f"\nREADME.md에 더할 줄:\n{README_LINE}")
 
 
 def update_modules(repo, argv):
     """설치한 저장소를 지금 plugin 버전에 맞춘다."""
-    # 설치 기록이 없어도 된다. AI 리뷰를 넣었는지는 파일로, 모듈은 README의 모듈 표로 안다
+    # 설치 기록이 없어도 된다. AI 리뷰를 넣었는지는 파일로, 모듈은 모듈 표로 안다
     args = known_args(repo, "setup-module-branches")
     if not (repo / "guard.sh").exists() and args is None:
         die("setup-module-branches를 설치한 적이 없는 저장소입니다")
     with_pr = (args or {}).get("with_pr", (repo / ".github/workflows/pr.yml").exists())
-    readme = repo / "README.md"
-    install(repo, read_table(readme.read_text()) if readme.exists() else None, with_pr, argv, True)
+    found = [read_table(p.read_text()) for p in (repo / TABLE_FILE, repo / "README.md") if p.exists()]
+    install(repo, next((t for t in found if t is not None), None), with_pr, argv, True)
 
 
 def ruleset(with_pr, approvals, with_commit_names=False):

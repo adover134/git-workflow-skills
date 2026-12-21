@@ -79,7 +79,7 @@ jobs:
           base=$(git merge-base "$BASE" "$HEAD")
           lines=$(git diff --numstat "$base" "$HEAD" | awk '{s+=$1+$2} END {print s+0}')
           sensitive=$(git diff --name-only "$base" "$HEAD" | grep -E '^(\.github/|guard\.sh$|review\.py$|requirements|CLAUDE\.md$)' || true)
-          # 담당 모듈 밖 변경은 main의 guard.sh로 본다(README 모듈 표의 하위 모듈까지)
+          # 담당 모듈 밖 변경은 main의 guard.sh로 본다(모듈 표의 하위 모듈까지)
           git show "$BASE:guard.sh" > "$RUNNER_TEMP/guard.sh"
           out=$(bash "$RUNNER_TEMP/guard.sh" "$BASE" "$HEAD" "$BRANCH" 2>&1 >/dev/null || true)
           outside="없음"

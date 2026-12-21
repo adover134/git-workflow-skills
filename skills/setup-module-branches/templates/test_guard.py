@@ -359,7 +359,7 @@ def test_unrelated_history_is_blocked(repo):
     assert "이어진 기록" in result.stderr
 
 
-# --- 하위 모듈(README의 모듈 표에 적은 폴더) ---
+# --- 하위 모듈(project/modules.md의 모듈 표에 적은 폴더) ---
 
 TABLE = "| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 
@@ -381,9 +381,27 @@ def nested(tmp_path):
                 "web/src/pages/page2/index.tsx", "B/code.py"]:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text(f"// {rel}\n")
-    (tmp_path / "README.md").write_text(table(NESTED))
+    (tmp_path / "project/modules.md").write_text(table(NESTED))
     commit_all(tmp_path, "뼈대")
     return tmp_path
+
+
+def test_table_in_readme_is_read_before_it_moves(tmp_path):
+    git(tmp_path, "init", "-q", "-b", "main")
+    for rel in ["web/src/App.tsx", "web/src/pages/page1/index.tsx", "B/code.py"]:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(f"// {rel}\n")
+    (tmp_path / "README.md").write_text(table([("web", "web"), ("web_src_pages_page1", "web/src/pages/page1"), ("B", "B")]))
+    commit_all(tmp_path, "0.27.0의 표")
+    result = change(tmp_path, "web", "web/src/pages/page1/index.tsx")
+    assert result.returncode == 1
+    assert "web_src_pages_page1" in result.stderr
+
+
+def test_module_branch_changing_the_table_is_blocked(nested):
+    result = change(nested, "B", "project/modules.md", table(NESTED + [("C", "C")]))
+    assert result.returncode == 1
+    assert "project/modules.md" in result.stderr
 
 
 def change(repo, name, rel, text="// 바꿈\n"):
@@ -446,7 +464,7 @@ def test_project_branch_may_add_sub_module(nested):
     branch(nested, "project")
     (nested / "web/src/pages/page3").mkdir()
     (nested / "web/src/pages/page3/index.tsx").write_text("// page3\n")
-    (nested / "README.md").write_text(table(NESTED + [("web_src_pages_page3", "web/src/pages/page3")]))
+    (nested / "project/modules.md").write_text(table(NESTED + [("web_src_pages_page3", "web/src/pages/page3")]))
     commit_all(nested, "page3 추가")
     result = guard(nested, "project")
     assert result.returncode == 0, result.stderr
@@ -455,7 +473,7 @@ def test_project_branch_may_add_sub_module(nested):
 def test_project_branch_cannot_claim_existing_folder(nested):
     branch(nested, "project")
     (nested / "web/src/App.tsx").write_text("// 바꿈\n")
-    (nested / "README.md").write_text(table(NESTED + [("x", "web/src")]))
+    (nested / "project/modules.md").write_text(table(NESTED + [("x", "web/src")]))
     commit_all(nested, "있는 폴더를 새 모듈로 적음")
     result = guard(nested, "project")
     assert result.returncode == 1
@@ -476,7 +494,7 @@ def test_unknown_module_in_table_is_blocked(nested):
 def test_project_branch_cannot_reuse_module_name(nested):
     branch(nested, "project")
     (nested / "web/src/pages/page1/index.tsx").write_text("// 바꿈\n")
-    (nested / "README.md").write_text(table(NESTED + [("web_src_pages_page1", "nope")]))
+    (nested / "project/modules.md").write_text(table(NESTED + [("web_src_pages_page1", "nope")]))
     commit_all(nested, "있는 이름으로 새 줄")
     result = guard(nested, "project")
     assert result.returncode == 1
@@ -485,7 +503,7 @@ def test_project_branch_cannot_reuse_module_name(nested):
 
 def test_crlf_readme_is_read(nested):
     git(nested, "switch", "-q", "main")
-    (nested / "README.md").write_bytes(table(NESTED).replace("\n", "\r\n").encode())
+    (nested / "project/modules.md").write_bytes(table(NESTED).replace("\n", "\r\n").encode())
     commit_all(nested, "CRLF")
     result = change(nested, "web", "web/src/pages/page1/index.tsx")
     assert result.returncode == 1
@@ -511,20 +529,20 @@ def test_sub_module_folder_disappearing_is_blocked_even_on_restore(nested):
 
 
 def test_removing_module_row_is_blocked(nested):
-    result = change(nested, "project", "README.md", table([r for r in NESTED if r[0] != "web_src_pages_page2"]))
+    result = change(nested, "project", "project/modules.md", table([r for r in NESTED if r[0] != "web_src_pages_page2"]))
     assert result.returncode == 1
     assert "page2" in result.stderr
 
 
 def test_moving_module_folder_in_table_is_blocked(nested):
     rows = [(n, "web/pages/page1" if n == "web_src_pages_page1" else p) for n, p in NESTED]
-    result = change(nested, "project", "README.md", table(rows))
+    result = change(nested, "project", "project/modules.md", table(rows))
     assert result.returncode == 1
     assert "page1" in result.stderr
 
 
 def test_restore_main_may_remove_module_row(nested):
-    result = change(nested, "restore_main", "README.md", table([r for r in NESTED if r[0] != "web_src_pages_page2"]))
+    result = change(nested, "restore_main", "project/modules.md", table([r for r in NESTED if r[0] != "web_src_pages_page2"]))
     assert result.returncode == 0, result.stderr
 
 
@@ -537,7 +555,7 @@ def test_module_added_on_main_after_branching_is_not_counted(nested):
     def add_page3():
         (nested / "web/src/pages/page3").mkdir()
         (nested / "web/src/pages/page3/index.tsx").write_text("// page3\n")
-        (nested / "README.md").write_text(table(NESTED + [("web_src_pages_page3", "web/src/pages/page3")]))
+        (nested / "project/modules.md").write_text(table(NESTED + [("web_src_pages_page3", "web/src/pages/page3")]))
     on_main(nested, "page3 추가", add_page3)
     result = guard(nested, "B")
     assert result.returncode == 0, result.stderr
