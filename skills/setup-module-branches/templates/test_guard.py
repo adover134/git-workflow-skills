@@ -123,20 +123,20 @@ def test_update_branch_may_change_checks_and_common_files(repo):
     (repo / ".github" / "workflows" / "guard.yml").write_text("on: pull_request\n")
     (repo / "guard.sh").write_text("# 새 검사\n")
     (repo / "README.md").write_text("new\n")
-    (repo / "project" / "modules.md").write_text("표\n")
     commit_all(repo, "plugin 업데이트")
     result = guard(repo, "update-git-workflow")
     assert result.returncode == 0, result.stderr
 
 
-def test_update_branch_changing_module_is_blocked(repo):
+@pytest.mark.parametrize("rel, name", [("A/code.py", "A"), ("project/modules.md", "project")])
+def test_update_branch_changing_module_is_blocked(repo, rel, name):
     branch(repo, "update-git-workflow")
     (repo / "guard.sh").write_text("# 새 검사\n")
-    (repo / "A" / "code.py").write_text("# 바꿈\n")
-    commit_all(repo, "업데이트에 A를 섞음")
+    (repo / rel).write_text("# 바꿈\n")
+    commit_all(repo, "업데이트에 모듈을 섞음")
     result = guard(repo, "update-git-workflow")
     assert result.returncode == 1
-    assert "A/code.py (A)" in result.stderr
+    assert f"{rel} ({name})" in result.stderr
 
 
 def test_deleting_up_to_20_files_in_own_folder_passes(repo):
@@ -384,18 +384,6 @@ def nested(tmp_path):
     (tmp_path / "project/modules.md").write_text(table(NESTED))
     commit_all(tmp_path, "뼈대")
     return tmp_path
-
-
-def test_table_in_readme_is_read_before_it_moves(tmp_path):
-    git(tmp_path, "init", "-q", "-b", "main")
-    for rel in ["web/src/App.tsx", "web/src/pages/page1/index.tsx", "B/code.py"]:
-        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / rel).write_text(f"// {rel}\n")
-    (tmp_path / "README.md").write_text(table([("web", "web"), ("web_src_pages_page1", "web/src/pages/page1"), ("B", "B")]))
-    commit_all(tmp_path, "0.27.0의 표")
-    result = change(tmp_path, "web", "web/src/pages/page1/index.tsx")
-    assert result.returncode == 1
-    assert "web_src_pages_page1" in result.stderr
 
 
 def test_module_branch_changing_the_table_is_blocked(nested):

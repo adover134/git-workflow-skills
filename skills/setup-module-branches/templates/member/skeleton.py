@@ -5,7 +5,7 @@ import sys
 
 TABLE_HEAD = "| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 TABLE_RULE = "|---|---|---|---|---|---|"
-TABLE_FILE = "project/modules.md"   # 모듈 표. 0.27.0 이하에서 옮기기 전에는 README에 있다
+TABLE_FILE = "project/modules.md"   # 모듈 표
 # tests를 빼면 하위 모듈의 test까지 모아, 이름이 같은 test_layout.py끼리 충돌한다
 PY_TEST = "pip install -r requirements.txt pytest && python -m pytest tests"
 NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "backup", "docs", "data", "models"}
@@ -186,6 +186,5 @@ def matrix(readme, top_dirs):
 if __name__ == "__main__":
     if sys.argv[1:] != ["matrix"]:
         sys.exit("사용: python3 .claude/module/skeleton.py matrix")
-    found = [f for f in (TABLE_FILE, "README.md") if read_table(open(f).read() if os.path.exists(f) else "") is not None]
-    readme = open(found[0]).read() if found else ""
+    readme = open(TABLE_FILE).read() if os.path.exists(TABLE_FILE) else ""
     print(json.dumps(matrix(readme, [d for d in os.listdir(".") if os.path.isdir(d)]), ensure_ascii=False))

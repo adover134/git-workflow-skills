@@ -157,10 +157,6 @@ def gitignore_lines(repo):
 
 def install(repo, spec, with_pr, argv, update):
     modules = {} if update else new_module_files(repo, spec)
-    if update and spec and not (repo / TABLE_FILE).exists():   # 0.27.0 이하: README의 표를 project/modules.md로 옮긴다
-        mods = spec if "project" in {m["name"] for m in spec} else [project_module()] + spec
-        modules = {k: v or "" for k, v in module_files(mods[0]).items() if not (repo / k).exists()}
-        modules[TABLE_FILE] = modules_doc(mods)
     job = Install(repo, "setup-module-branches", {"with_pr": with_pr}, common_files(with_pr), merge,
                   text("claude_section.md"), argv, executable=("guard.sh",),
                   filled=claude_section({"name": "{{모듈}}", "path": "{{폴더}}"}))
@@ -194,8 +190,8 @@ def update_modules(repo, argv):
     if not (repo / "guard.sh").exists() and args is None:
         die("setup-module-branches를 설치한 적이 없는 저장소입니다")
     with_pr = (args or {}).get("with_pr", (repo / ".github/workflows/pr.yml").exists())
-    found = [read_table(p.read_text()) for p in (repo / TABLE_FILE, repo / "README.md") if p.exists()]
-    install(repo, next((t for t in found if t is not None), None), with_pr, argv, True)
+    table = repo / TABLE_FILE
+    install(repo, read_table(table.read_text()) if table.exists() else None, with_pr, argv, True)
 
 
 def ruleset(with_pr, approvals, with_commit_names=False):

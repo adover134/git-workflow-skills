@@ -6,7 +6,7 @@
 
 test는 두 묶음이다. 둘 다 plugin 저장소의 맨 위에서 시작한다.
 
-**설치 프로그램의 test**(95개, 약 20초)
+**설치 프로그램의 test**(94개, 약 20초)
 
 ```bash
 python3 -m pytest tests -q
@@ -14,7 +14,7 @@ python3 -m pytest tests -q
 
 처음 설치, 실패한 설치의 재시도, 업데이트, 망가진 파일의 복구, 등록한 내 설정의 유지, 버전이 다를 때의 알림을 본다. 이전 버전에서 올리는 상황은 plugin을 임시 폴더에 복사하고 template을 바꿔서 만든다.
 
-**저장소에 복사되는 파일의 test**(256개, 약 16초)
+**저장소에 복사되는 파일의 test**(253개, 약 16초)
 
 `templates/` 안에서 바로 돌리면 파일 위치가 달라 실패한다. 아래는 임시 저장소에 모두 설치하고 test를 돌린다.
 
@@ -70,7 +70,7 @@ python3 -m pytest tests -q
 
 **모듈 표를 바꿨다면**
 - [ ] `skeleton.py`와 `guard.sh`를 함께 고쳤다.
-- [ ] 이미 설치한 저장소의 이전 형식 표도 읽는다. 0.27.0 이하는 표가 `README.md`에 있다. 업데이트는 `README.md`의 표를 고치지 않고 `project/modules.md`로 복사한다.
+- [ ] 업데이트는 모듈 표(`project/modules.md`)를 고치지 않는다.
 
 **`installer.py`나 `install.py`를 바꿨다면**
 - [ ] [installer.py의 일곱 약속](07_설치_프로그램_읽는_법.md)을 지킨다.

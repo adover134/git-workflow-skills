@@ -76,12 +76,3 @@ def test_guard_and_skeleton_read_the_same_table(tmp_path, name):
     assert guard_modules(tmp_path) == skeleton_modules(tmp_path)
     assert skeleton_modules(tmp_path) == [(m["name"], m["path"]) for m in modules_of(CASES[name], DIRS)]
 
-
-@pytest.mark.parametrize("files, want", [
-    ({"README.md": readme(row("web", "web"))}, [("web", "web")]),   # 0.27.0 이하는 README에 표가 있다
-    ({"README.md": readme(row("web", "web")), "project/modules.md": readme(row("B", "B"))}, [("B", "B")]),
-    ({"README.md": readme(row("web", "web")), "project/modules.md": "표 없음\n"}, [("web", "web")]),
-])
-def test_table_file_comes_before_readme(tmp_path, files, want):
-    commit(tmp_path, files)
-    assert guard_modules(tmp_path) == skeleton_modules(tmp_path) == want

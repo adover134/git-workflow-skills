@@ -46,18 +46,14 @@ def modules(fetch=True):
 
 def main_table():
     """main의 모듈 표가 든 글을 반환한다."""
-    for f in (TABLE_FILE, "README.md"):
-        text = git("show", f"origin/main:{f}", check=False)
-        if read_table(text) is not None:
-            return text
-    return ""
+    text = git("show", f"origin/main:{TABLE_FILE}", check=False)
+    return text if read_table(text) is not None else ""
 
 
 def table_path():
     """이 branch의 모듈 표 파일을 반환한다. 표가 없으면 멈춘다."""
-    for f in (TABLE_FILE, "README.md"):
-        if (ROOT / f).exists() and read_table((ROOT / f).read_text()) is not None:
-            return ROOT / f
+    if (ROOT / TABLE_FILE).exists() and read_table((ROOT / TABLE_FILE).read_text()) is not None:
+        return ROOT / TABLE_FILE
     sys.exit(f"{TABLE_FILE}에 모듈 표가 없습니다. 표를 먼저 만듭니다")
 
 

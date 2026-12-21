@@ -10,9 +10,8 @@ CHECKS=" guard.sh review.py .github/ .githooks/ .claude/ "   # 검사 파일. up
 PROJECT=project                                           # 모듈 표와 모듈 추가를 맡는 모듈
 HEAD_ROW="| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 
-modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표(옮기기 전이면 README의 표), 표가 없으면 맨 위 폴더
-  for f in project/modules.md README.md; do
-    table=$(git show "$1:$f" 2>/dev/null | awk -v head="$HEAD_ROW" '
+modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표, 표가 없으면 맨 위 폴더
+  table=$(git show "$1:project/modules.md" 2>/dev/null | awk -v head="$HEAD_ROW" '
     { sub(/\r$/, "") }
     $0 == head { on = 1; getline; next }
     on && /^\|/ { line = $0; gsub(/^[ \t]*\|+|\|+[ \t]*$/, "", line)   # 줄 앞뒤의 | 를 떼고 칸으로 나눈다
@@ -20,8 +19,7 @@ modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 �
                   n = c[1]; gsub(/^[ `]+|[ `]+$/, "", n)     # 이름 앞뒤의 빈칸과 backtick만 뗀다
                   if (match(c[2], /`[^`]+`/)) { p = substr(c[2], RSTART + 1, RLENGTH - 2); sub(/\/$/, "", p); print n "\t" p } next }
     on { exit }') || true
-    if [ -n "$table" ]; then echo "$table"; return; fi
-  done
+  if [ -n "$table" ]; then echo "$table"; return; fi
   git ls-tree -d --full-tree --name-only "$1" | while read -r d; do
     [[ $d == .* || $COMMON == *" $d "* ]] || printf '%s\t%s\n' "$d" "$d"
   done
@@ -89,11 +87,11 @@ $bad"
   dropped=$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))   # 이 branch가 표에서 지우거나 폴더를 바꾼 모듈
   [ -z "$dropped" ] || stop "모듈 표에서 모듈이 빠지거나 폴더가 바뀝니다. 담당의 권한이 사라지므로 restore_main PR과 승인으로만 합니다:
 $dropped"
-  if [ "$3" = update-git-workflow ]; then   # plugin 업데이트와 복구. 모듈의 파일은 바꾸지 않는다
+  if [ "$3" = update-git-workflow ]; then   # plugin 업데이트. 검사 파일과 공통 파일만 바꾸고 모듈 구조는 건드리지 않는다
     while IFS= read -r f; do
       [ -n "$f" ] || continue
       o=$(owner "$f" "$mods")
-      [ -z "$o" ] || [ "$o" = "$PROJECT" ] || bad+="$f ($o)"$'\n'
+      [ -z "$o" ] || bad+="$f ($o)"$'\n'
     done <<< "$changed"
     [ -z "$bad" ] || stop "update-git-workflow branch는 모듈의 파일을 바꿀 수 없습니다:
 $bad"
