@@ -60,3 +60,12 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
    - 다른 팀원: 따로 할 일이 없다. 다음 세션을 열 때 금지 목록에 새 모듈이 더해진다.
    - 담당자가 `<폴더>/README.md`의 "연결 방법"을 채운다.
 
+## 모듈 삭제 (팀장)
+
+용량을 줄이거나 쓰지 않는 모듈을 정리할 때 한다. 모듈 표와 폴더를 함께 지우는 `project` branch의 PR이다.
+
+1. **정하기** (묻고): 지울 모듈. 안에 하위 모듈이 있으면 함께 지운다. `python3 .claude/module/setup.py modules`로 지금 모듈을 보인다.
+2. **지우기** (승인 받고): `python3 .claude/module/setup.py remove <모듈> [<모듈> ...]`. `project` branch로 옮겨 폴더를 지우고 모듈 표의 줄을 지운다. commit은 하지 않는다.
+3. **확인**: `git status --short`로 지운 폴더와 표를 보인다.
+4. **올리기** (승인 받고): commit하고 `git push -u origin project`, PR을 연다.
+5. **보고**: merge된 뒤 그 모듈 branch를 지운다(`git push origin --delete <모듈>`, 묻고). 그 모듈을 맡았던 clone은 다음 세션에 "맡은 모듈이 main의 모듈 표에 없습니다"를 보고 모듈을 다시 정한다.

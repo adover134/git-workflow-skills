@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from skeleton import (TABLE_FILE, NAME, add_readme_row, folder_clash, inside, module, module_files,  # noqa: E402
                       modules_of, name_problems, needed_modules, owner, problems, read_table, readme_depends,
-                      readme_row, set_owner)
+                      readme_row, remove_row, set_owner)
 
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or ".")
 GIT_DIR = Path(subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
@@ -28,6 +28,7 @@ USAGE = """사용(저장소 맨 위에서): python3 .claude/module/setup.py <명
   status
   refresh
   add <모듈> "<하는 일>" [--owner 담당] [--depends a,b] [--test "명령"]
+  remove <모듈> [<모듈> ...]
 """
 
 
@@ -297,6 +298,30 @@ def claim(argv):
     print(f"고친 것: {table.relative_to(ROOT)}의 모듈 표. " + ", ".join(f"{m['name']}의 담당 {m['owner'] or '없음'} -> {who[m['name']]}" for m in todo))
 
 
+def remove(names):
+    """모듈의 폴더와 표의 줄을 지우는 branch를 만든다."""
+    mods = modules()
+    if not main_table():
+        sys.exit(f"{TABLE_FILE}에 모듈 표가 없습니다. 모듈 삭제는 표의 줄과 폴더를 함께 지우는 것이라 표가 있어야 합니다")
+    if PROJECT in names:
+        sys.exit(f"{PROJECT} 모듈은 모듈 표를 맡으므로 지울 수 없습니다")
+    gone = known(names, mods)
+    left = [m["name"] for m in mods if m["name"] not in names and any(inside(m["path"], g["path"]) for g in gone)]
+    if left:   # 남은 하위 모듈의 폴더가 함께 사라져 그 담당의 권한이 사라진다
+        sys.exit(f"지우는 모듈 안에 하위 모듈이 있습니다: {', '.join(left)}. 함께 지웁니다: remove {' '.join(names + left)}")
+    switch_module(PROJECT)
+    tops = [g["path"] for g in gone if not any(g is not h and inside(g["path"], h["path"]) for h in gone)]
+    git("rm", "-r", "-q", "--sparse", "--", *tops)   # 숨긴 폴더도 지운다
+    table = table_path()
+    text = table.read_text()
+    for g in gone:
+        text = remove_row(text, g["name"])
+    table.write_text(text)
+    print(f"branch {PROJECT} (원격의 {PROJECT}와 최신 main을 합침). commit하지 않았다")
+    print("지운 것: " + ", ".join(t + "/" for t in tops) + f", {table.relative_to(ROOT)}의 줄 " + ", ".join(names))
+    print("merge된 뒤 모듈 branch를 지웁니다: git push origin --delete " + " ".join(names))
+
+
 def setup(names):
     mods = modules()
     picked = known(names, mods)
@@ -394,6 +419,8 @@ def main():
         return refresh()
     if len(args) >= 3 and args[0] == "add":
         return add(args[1:])
+    if len(args) >= 2 and args[0] == "remove":
+        return remove(args[1:])
     sys.exit(USAGE)
 
 

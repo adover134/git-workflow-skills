@@ -683,6 +683,55 @@ def test_removing_module_row_is_blocked(nested):
     assert "page2" in result.stderr
 
 
+def remove_rows(repo, names, folders):
+    """project branch에서 표의 줄과 폴더를 지운다."""
+    branch(repo, "project")
+    for d in folders:
+        shutil.rmtree(repo / d)
+    (repo / "project/modules.md").write_text(table([r for r in NESTED if r[0] not in names]))
+    commit_all(repo, "모듈 삭제")
+    return guard(repo, "project")
+
+
+def test_project_branch_may_remove_module_with_its_folder(nested):
+    result = remove_rows(nested, ["web_src_pages_page2"], ["web/src/pages/page2"])
+    assert result.returncode == 0, result.stderr
+
+
+def test_project_branch_may_remove_top_module_with_many_files(nested):
+    def many():
+        for i in range(30):
+            (nested / f"B/f{i}.py").write_text("x\n")
+    on_main(nested, "B에 파일 30개", many)
+    result = remove_rows(nested, ["B"], ["B"])
+    assert result.returncode == 0, result.stderr
+
+
+def test_removing_parent_but_keeping_sub_modules_is_blocked(nested):
+    result = remove_rows(nested, ["web"], ["web"])
+    assert result.returncode == 1
+    assert "하위 모듈 web_src_pages_page1(web/src/pages/page1/)" in result.stderr
+
+
+def test_removing_parent_with_its_sub_modules_passes(nested):
+    result = remove_rows(nested, ["web", "web_src_pages_page1", "web_src_pages_page2"], ["web"])
+    assert result.returncode == 0, result.stderr
+
+
+def test_removing_module_folder_but_keeping_row_is_blocked(nested):
+    result = remove_rows(nested, [], ["web/src/pages/page2"])
+    assert result.returncode == 1
+    assert "web_src_pages_page2" in result.stderr
+
+
+def test_module_branch_cannot_remove_other_module(nested):
+    branch(nested, "B")
+    shutil.rmtree(nested / "web/src/pages/page2")
+    commit_all(nested, "page2 삭제")
+    result = guard(nested, "B")
+    assert result.returncode == 1
+
+
 def test_restore_main_may_remove_module_row(nested):
     result = change(nested, "restore_main", "project/modules.md", table([r for r in NESTED if r[0] != "web_src_pages_page2"]))
     assert result.returncode == 0, result.stderr

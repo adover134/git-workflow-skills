@@ -30,6 +30,10 @@ modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 �
   done
 }
 
+tabled() {  # $1=commit. project/modules.md에 모듈 표가 있나
+  git show "$1:project/modules.md" 2>/dev/null | awk -v head="$HEAD_ROW" '{ sub(/\r$/, "") } $0 == head { f = 1 } END { exit !f }'
+}
+
 checked() {  # $1=파일. 검사 파일인가
   for c in $CHECKS; do
     if [[ $c == */ && $1 == "$c"* ]] || [ "$1" = "$c" ]; then return 0; fi
@@ -59,6 +63,14 @@ creator() {  # $1=main $2=파일. 지금의 그 파일을 main에 넣은 PR을 �
   echo "${who:-$OWNER}"
 }
 
+removing() {  # $1=경로. project branch가 지우는 모듈의 폴더 안인가
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    if [ "$1" = "$r" ] || [[ $1 == "$r"/* ]]; then return 0; fi
+  done <<< "$removed"
+  return 1
+}
+
 named() { awk -F'\t' -v n="$1" '$1 == n { f = 1 } END { exit !f }' <<< "$2"; }   # $1=이름 $2=모듈 목록. 그 이름의 모듈이 있나
 
 owner() {  # $1=파일 $2=모듈 목록. 그 파일을 가진 가장 깊은 모듈의 이름(없으면 빈 값)
@@ -84,20 +96,32 @@ check() {  # $1=main  $2=commit  $3=branch 이름
   folder=$3                            # core -> core, core_release_v1.0.0 -> core
   if [[ $3 =~ ^(.+)_release_v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then folder=${BASH_REMATCH[1]}; fi
 
+  removed=""                           # project branch가 지우는 모듈의 폴더: 이 branch의 표에서 빠지고 폴더도 통째로 사라진다
+  if [ "$folder" = "$PROJECT" ] && tabled "$base"; then   # 표가 없으면 맨 위 폴더를 지우는 것이 모듈 삭제인지 알 수 없다
+    while IFS=$'\t' read -r n p; do
+      [ -n "$p" ] || continue
+      if git cat-file -e "$2:$p" 2>/dev/null; then stop "모듈 표에서 $n을 지우면 그 폴더($p/)도 함께 지웁니다"; fi
+      removed+="$p"$'\n'
+    done <<< "$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))"   # merge base의 표에 있고 이 branch의 표에 없는 모듈
+    while IFS=$'\t' read -r n p; do      # 표에 남은 하위 모듈의 폴더가 함께 사라지면 그 담당의 권한이 사라진다
+      if [ -n "$p" ] && removing "$p"; then stop "지우는 모듈 안의 하위 모듈 $n($p/)도 모듈 표에서 함께 지웁니다"; fi
+    done <<< "$(modules "$2")"
+  fi
+
   lost=$(comm -23 <(git ls-tree -d --full-tree --name-only "$base" | sort) \
-                  <(git ls-tree -d --full-tree --name-only "$2" | sort))
+                  <(git ls-tree -d --full-tree --name-only "$2" | sort) | while IFS= read -r d; do removing "$d" || echo "$d"; done)
   [ -z "$lost" ] || stop "폴더가 통째로 사라집니다: $lost"
 
   mods=$(modules "$1")
   gone=""                              # 모듈의 폴더가 통째로 사라지면 그 담당의 권한도 사라진다(하위 모듈 포함)
   while IFS=$'\t' read -r n p; do
-    [ -n "$p" ] || continue
+    [ -n "$p" ] && ! removing "$p" || continue
     if git cat-file -e "$base:$p" 2>/dev/null && ! git cat-file -e "$2:$p" 2>/dev/null; then gone+="$n ($p/)"$'\n'; fi
   done <<< "$mods"
   [ -z "$gone" ] || stop "모듈 폴더가 통째로 사라집니다:
 $gone"
 
-  count=$(git diff --no-renames --diff-filter=D --name-only "$base" "$2" | wc -l)
+  count=$(git diff --no-renames --diff-filter=D --name-only "$base" "$2" | while IFS= read -r f; do removing "$f" || echo "$f"; done | wc -l)
   [ "$count" -le 20 ] || stop "파일을 $count개 지웁니다(최대 20개)"
 
   [ "$3" != restore_main ] || return 0   # 전체 복구. 폴더 소멸과 대량 삭제만 본다. 승인자가 확인한다
@@ -115,9 +139,6 @@ $gone"
 $bad"
     return 0
   fi
-  dropped=$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))   # 이 branch가 표에서 지우거나 폴더를 바꾼 모듈
-  [ -z "$dropped" ] || stop "모듈 표에서 모듈이 빠지거나 폴더가 바뀝니다. 담당의 권한이 사라지므로 restore_main PR과 승인으로만 합니다:
-$dropped"
   if [ "$3" = update-git-workflow ]; then   # plugin 업데이트. 검사 파일과 공통 파일만 바꾸고 모듈 구조는 건드리지 않는다
     while IFS= read -r f; do
       [ -n "$f" ] || continue
@@ -141,6 +162,7 @@ $bad"
   while IFS= read -r f; do                 # 내 모듈의 파일과 공통 파일만. 검사 파일과 다른 모듈의 파일은 막는다
     [ -n "$f" ] || continue
     if checked "$f"; then bad+="$f (검사 파일)"$'\n'; continue; fi
+    ! removing "$f" || continue          # project branch가 지우는 모듈의 파일
     o=$(owner "$f" "$mods"$'\n'"$new")
     if [ -z "$o" ]; then   # 모듈 밖. project branch는 목록 밖의 파일도 더한다(목록에 함께 적는다)
       [ "$folder" != "$PROJECT" ] || continue

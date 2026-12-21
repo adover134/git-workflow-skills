@@ -121,6 +121,32 @@ def test_modules_lists_name_folder_and_owner(repo):
     assert "core\tcore/\t담당: @a" in member(repo, "modules").stdout.splitlines()
 
 
+def test_remove_deletes_the_folder_and_the_row(repo):
+    member(repo, "remove", "web")
+    assert current(repo) == "project"
+    assert not (repo / "web").exists()
+    assert "web/README.md" in run(repo, "git", "diff", "--cached", "--name-only").stdout
+    table = (repo / "project/modules.md").read_text()
+    assert "| `web` |" not in table and "| `core` |" in table
+
+
+def test_remove_needs_the_sub_modules_too(repo):
+    member(repo, "add", "core_login", "로그인")
+    run(repo, "git", "add", "-A")
+    run(repo, "git", "commit", "-qm", "core_login 추가")
+    merge_pr(repo, "project")
+    out = member(repo, "remove", "core", check=False)
+    assert out.returncode == 1 and "remove core core_login" in out.stderr
+    member(repo, "remove", "core", "core_login")
+    assert not (repo / "core").exists()
+
+
+@pytest.mark.parametrize("name, says", [("project", "지울 수 없습니다"), ("nope", "main에 없는 모듈")])
+def test_remove_refuses(repo, name, says):
+    out = member(repo, "remove", name, check=False)
+    assert out.returncode == 1 and says in out.stderr
+
+
 def test_branch_of_other_module_is_refused(repo):
     assert member(repo, "branch", "web", check=False).returncode == 1
 

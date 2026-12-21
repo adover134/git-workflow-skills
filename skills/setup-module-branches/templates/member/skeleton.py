@@ -153,6 +153,17 @@ def add_readme_row(readme, row):
     return "\n".join(lines) + "\n"
 
 
+def remove_row(readme, name):
+    """모듈 표에서 그 모듈의 줄을 지운다."""
+    lines = readme.splitlines()
+    start = lines.index(TABLE_HEAD) + 2
+    end = start
+    while end < len(lines) and lines[end].startswith("|"):
+        end += 1
+    keep = [x for x in lines[start:end] if x.split("|")[1].strip().strip("`") != name]
+    return "\n".join(lines[:start] + keep + lines[end:]) + "\n"
+
+
 def set_owner(readme, name, who):
     """모듈 표에서 담당 칸을 바꾼다."""
     lines = readme.splitlines()

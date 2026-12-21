@@ -9,7 +9,7 @@
 | main과 이어진 기록인가 | 빈 저장소에서 새로 시작한 branch를 합치면 main의 다른 모듈이 사라지거나 충돌한다 |
 | 폴더가 통째로 사라지는가 | branch에서 남의 모듈 폴더를 지우고 commit하면, merge할 때 main에서도 지워진다 |
 | 모듈의 폴더가 통째로 사라지는가(하위 모듈 포함) | 모듈이 사라지면 그 담당의 권한도 사라진다. 맨 위 폴더 검사로는 `web/src/pages/page1` 같은 하위 모듈을 잡지 못한다 |
-| 모듈 표에서 모듈이 빠지는가 | 표의 줄을 지우면 그 모듈의 파일이 상위 모듈이나 공통 파일이 되어 담당의 권한이 사라진다. `restore_main`에서만 받는다 |
+| 모듈을 지울 때 폴더와 하위 모듈까지 함께 지우는가 | 모듈 삭제는 팀장이 `project` branch에서 표의 줄과 폴더를 함께 지우는 것이다(`setup.py remove`). 줄만 지우면 그 모듈의 파일이 상위 모듈이나 공통 파일이 되고, 상위 모듈만 지우면 남은 하위 모듈의 폴더가 사라져 담당의 권한이 사라진다. 모듈 표가 없는 저장소에서는 모듈을 지울 수 없다 |
 | 파일을 20개 넘게 지우는가 | 폴더를 남겨 둔 채 안의 파일을 대량으로 지우는 실수 |
 | branch 이름이 모듈 이름이고 그 모듈이 main에 있는가 | 이름으로 담당 모듈을 정하므로, 이름이 틀리면 범위 검사를 할 수 없다. 모듈 추가 PR 없이 새 모듈을 만들면 `test.yml`, `CLAUDE.md`, 모듈 표에서 빠진다 |
 | 남이 만든 공통 파일을 바꾸는가 | 공통 파일은 만든 팀원이 관리한다. 팀장(저장소 소유자)과 승인 담당자(`CODEOWNERS`의 `*` 줄)는 모두 고친다. 만든 사람은 지금의 그 파일을 main에 넣은 PR을 올린 사람이고, PR 없이 들어간 파일은 팀장이 만든 것이다(CI에서만) |
@@ -103,6 +103,10 @@ modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 �
   done
 }
 
+tabled() {  # $1=commit. project/modules.md에 모듈 표가 있나
+  git show "$1:project/modules.md" 2>/dev/null | awk -v head="$HEAD_ROW" '{ sub(/\r$/, "") } $0 == head { f = 1 } END { exit !f }'
+}
+
 checked() {  # $1=파일. 검사 파일인가
   for c in $CHECKS; do
     if [[ $c == */ && $1 == "$c"* ]] || [ "$1" = "$c" ]; then return 0; fi
@@ -132,6 +136,14 @@ creator() {  # $1=main $2=파일. 지금의 그 파일을 main에 넣은 PR을 �
   echo "${who:-$OWNER}"
 }
 
+removing() {  # $1=경로. project branch가 지우는 모듈의 폴더 안인가
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    if [ "$1" = "$r" ] || [[ $1 == "$r"/* ]]; then return 0; fi
+  done <<< "$removed"
+  return 1
+}
+
 named() { awk -F'\t' -v n="$1" '$1 == n { f = 1 } END { exit !f }' <<< "$2"; }   # $1=이름 $2=모듈 목록. 그 이름의 모듈이 있나
 
 owner() {  # $1=파일 $2=모듈 목록. 그 파일을 가진 가장 깊은 모듈의 이름(없으면 빈 값)
@@ -153,6 +165,7 @@ owner() {  # $1=파일 $2=모듈 목록. 그 파일을 가진 가장 깊은 모�
 | awk의 `sub(/\r$/, "")` | Windows에서 저장한 표(CRLF)도 머리글을 찾게 한다. 찾지 못하면 맨 위 폴더 방식으로 돌아가 하위 모듈의 경계가 사라진다 |
 | `split`, `< 3`, 이름의 `gsub` | 줄 앞뒤의 `\|`를 떼고 칸으로 나눠, 칸이 3개보다 적은 줄과 이름이 빈 줄은 건너뛴다. 이름은 앞뒤의 빈칸과 backtick만 뗀다. `.claude/module/skeleton.py`(test.yml, 팀원 설정, 모듈 추가가 씀)와 같은 규칙이다. 둘이 다르게 읽으면 guard가 막는 범위와 팀원의 설정이 어긋난다. `tests/test_module_table.py`가 표 15가지로 둘의 결과가 같은지 본다(plugin으로 설정한 저장소에만 있다) |
 | `\|\| true` | 표 끝에서 awk가 먼저 끝나면 `git show`가 SIGPIPE로 실패하고, `pipefail` 때문에 함수 전체가 실패한다. 읽은 결과는 그대로 쓴다 |
+| `tabled`, `removing` | `project` branch가 지우는 모듈의 폴더인지 본다. 그 폴더 안의 파일은 폴더 소멸, 삭제 개수, 모듈 밖 검사에서 뺀다 |
 | `named` | 이름이 목록에 있는지 줄 전체로 비교한다(`A`가 `AB`에 맞지 않게). `grep -q`를 파이프 뒤에 두면 먼저 끝난 grep 때문에 앞 명령이 SIGPIPE로 실패할 수 있어 awk 하나로 쓴다 |
 | `owner` | 파일 경로가 `폴더/`로 시작하는 모듈 중 폴더가 가장 긴 것이 담당이다. `web/src/pages/page1/a.tsx`는 `web`과 `page1`에 모두 맞고, 더 긴 page1이 담당이다. `"$p"/*`의 따옴표는 폴더 이름의 `*`, `?`를 글자 그대로 비교하게 한다 |
 | `COMMON`의 앞뒤 빈칸 | `tests`가 `tests2`의 일부로 잡히지 않게 한다 |
@@ -184,8 +197,28 @@ check() {  # $1=main  $2=commit  $3=branch 이름
 - `release_vA.B.C`는 main의 release다. main에 이미 있는 commit이면 바뀐 것이 없으므로 나머지 검사를 하지 않는다.
 
 ```bash
+  removed=""                           # project branch가 지우는 모듈의 폴더: 이 branch의 표에서 빠지고 폴더도 통째로 사라진다
+  if [ "$folder" = "$PROJECT" ] && tabled "$base"; then   # 표가 없으면 맨 위 폴더를 지우는 것이 모듈 삭제인지 알 수 없다
+    while IFS=$'\t' read -r n p; do
+      [ -n "$p" ] || continue
+      if git cat-file -e "$2:$p" 2>/dev/null; then stop "모듈 표에서 $n을 지우면 그 폴더($p/)도 함께 지웁니다"; fi
+      removed+="$p"$'\n'
+    done <<< "$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))"   # merge base의 표에 있고 이 branch의 표에 없는 모듈
+    while IFS=$'\t' read -r n p; do      # 표에 남은 하위 모듈의 폴더가 함께 사라지면 그 담당의 권한이 사라진다
+      if [ -n "$p" ] && removing "$p"; then stop "지우는 모듈 안의 하위 모듈 $n($p/)도 모듈 표에서 함께 지웁니다"; fi
+    done <<< "$(modules "$2")"
+  fi
+```
+
+- **모듈 삭제는 `project` branch만 한다.** 지우는 모듈은 merge base의 표에 있고 이 branch의 표에 없는 모듈이다. 그 폴더가 남아 있으면 줄만 지운 것이라 막는다. 그 모듈의 파일이 상위 모듈이나 공통 파일이 되어 담당의 권한이 사라지기 때문이다.
+- 표에 남은 모듈이 지우는 폴더 안에 있으면 막는다. 상위 모듈만 지우면 하위 모듈의 폴더가 함께 사라진다. 하위 모듈도 표에서 함께 지운다.
+- 지우는 모듈의 폴더는 아래의 폴더 소멸, 삭제 개수, 모듈 밖 검사에서 뺀다(`removing`).
+- merge base에 모듈 표가 없으면 하지 않는다(`tabled`). 표가 없으면 맨 위 폴더 하나가 모듈 하나라, 폴더를 지우는 것이 모듈 삭제인지 실수인지 알 수 없다.
+- 다른 branch는 모듈 표(`project/`의 파일)를 바꿀 수 없어 표에서 빠진 모듈을 따로 보지 않는다.
+
+```bash
   lost=$(comm -23 <(git ls-tree -d --full-tree --name-only "$base" | sort) \
-                  <(git ls-tree -d --full-tree --name-only "$2" | sort))
+                  <(git ls-tree -d --full-tree --name-only "$2" | sort) | while IFS= read -r d; do removing "$d" || echo "$d"; done)
   [ -z "$lost" ] || stop "폴더가 통째로 사라집니다: $lost"
 ```
 
@@ -197,7 +230,7 @@ check() {  # $1=main  $2=commit  $3=branch 이름
   mods=$(modules "$1")
   gone=""                              # 모듈의 폴더가 통째로 사라지면 그 담당의 권한도 사라진다(하위 모듈 포함)
   while IFS=$'\t' read -r n p; do
-    [ -n "$p" ] || continue
+    [ -n "$p" ] && ! removing "$p" || continue
     if git cat-file -e "$base:$p" 2>/dev/null && ! git cat-file -e "$2:$p" 2>/dev/null; then gone+="$n ($p/)"$'\n'; fi
   done <<< "$mods"
   [ -z "$gone" ] || stop "모듈 폴더가 통째로 사라집니다:
@@ -209,7 +242,7 @@ $gone"
 - 조건은 `if`로 쓴다. `a && ! b && c`를 loop의 마지막 명령으로 두면, 앞이 거짓일 때 loop 전체가 실패로 끝나 `set -e`가 스크립트를 멈출 수 있다.
 
 ```bash
-  count=$(git diff --no-renames --diff-filter=D --name-only "$base" "$2" | wc -l)
+  count=$(git diff --no-renames --diff-filter=D --name-only "$base" "$2" | while IFS= read -r f; do removing "$f" || echo "$f"; done | wc -l)
   [ "$count" -le 20 ] || stop "파일을 $count개 지웁니다(최대 20개)"
 ```
 
@@ -232,9 +265,6 @@ $gone"
 $bad"
     return 0
   fi
-  dropped=$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))   # 이 branch가 표에서 지우거나 폴더를 바꾼 모듈
-  [ -z "$dropped" ] || stop "모듈 표에서 모듈이 빠지거나 폴더가 바뀝니다. 담당의 권한이 사라지므로 restore_main PR과 승인으로만 합니다:
-$dropped"
   if [ "$3" = update-git-workflow ]; then   # plugin 업데이트. 검사 파일과 공통 파일만 바꾸고 모듈 구조는 건드리지 않는다
     while IFS= read -r f; do
       [ -n "$f" ] || continue
@@ -258,6 +288,7 @@ $bad"
   while IFS= read -r f; do                 # 내 모듈의 파일과 공통 파일만. 검사 파일과 다른 모듈의 파일은 막는다
     [ -n "$f" ] || continue
     if checked "$f"; then bad+="$f (검사 파일)"$'\n'; continue; fi
+    ! removing "$f" || continue          # project branch가 지우는 모듈의 파일
     o=$(owner "$f" "$mods"$'\n'"$new")
     if [ -z "$o" ]; then   # 모듈 밖. project branch는 목록 밖의 파일도 더한다(목록에 함께 적는다)
       [ "$folder" != "$PROJECT" ] || continue
@@ -278,7 +309,6 @@ $bad"
 - `restore_main`: 전체 복구다. 지운 모듈을 되살리거나 덮인 main을 되돌리려면 여러 모듈과 검사 파일을 한 PR로 바꿔야 한다. 폴더 소멸과 대량 삭제만 보고, 모듈 경계는 승인자가 확인한다([5-3](05_설치_업데이트_복구.md)).
 - `restore_?*`: `restore_` 뒤의 이름이 main의 표에 있는 모듈이어야 하고, 그 모듈의 폴더 안만 바꿀 수 있다. 폴더 안이면 하위 모듈도 포함한다. 상위와 하위 모듈을 다른 시점으로 되돌리면 상위 모듈을 먼저 merge한다. 이름이 `restore`나 `restore_`뿐이면 모듈 이름으로 보고, 그런 모듈이 없으므로 막는다.
 - 모듈 목록은 검사할 commit이 아니라 **main**의 표에서 읽는다. PR이 자기 표를 고쳐 담당을 넓힐 수 없다.
-- `dropped`: merge base의 표에는 있는데 검사할 commit의 표에는 없는 줄이다. 모듈의 줄을 지우거나 폴더를 바꾸면 그 담당의 권한이 사라지므로 `restore_main` 밖에서는 막는다. main의 표가 아니라 merge base의 표와 비교해야, branch를 만든 뒤 main에 더해진 모듈을 "지웠다"로 세지 않는다.
 - `update-git-workflow`: plugin 업데이트용이다. 검사 파일과 목록의 공통 파일만 바꾸고, 모듈 구조(모듈 폴더와 `project/`의 모듈 표)와 목록 밖의 파일은 막는다.
 - 모듈 branch: 이름이 main의 모듈 목록에 있어야 한다. commit에 있는지만 보면 `X` branch가 표에 `X`를 적어 모듈 추가 PR을 건너뛴다. 그다음 바뀐 파일마다 검사 파일인지, 담당이 branch의 모듈인지 본다. 담당이 없는 파일(모듈 밖)은 목록에 맞아야 한다. `project` branch만 목록 밖의 파일을 바꿀 수 있다. 상위 모듈의 branch(`web`)도 하위 모듈(`page1`)의 파일은 바꾸지 못한다.
 - `project` branch만 새 모듈을 더할 수 있다. 새 모듈은 이 branch의 표에 있고, 이름이 main의 표에 없고, 폴더가 main에 없는 것이다. 셋을 모두 보는 이유:
@@ -384,7 +414,10 @@ done
 | 모듈 이름이 없는 `shared`, `restore`, `restore_` | 막음 |
 | 하위 모듈 branch가 자기 모듈 폴더(`page1`)를 통째로 지움 | 막음, 모듈 이름과 폴더 표시 |
 | `restore_main`이라도 하위 모듈 폴더(`page2`)가 통째로 사라짐 | 막음 |
-| `project` branch가 표에서 모듈(`page2`)의 줄을 지움 | 막음 |
+| `project` branch가 표에서 모듈(`page2`)의 줄을 지움(폴더는 남김) | 막음 |
+| `project` branch가 모듈의 줄과 폴더를 함께 지움(`page2`, 파일 30개인 `B`, 하위 모듈까지 `web`) | 통과 |
+| `project` branch가 상위 모듈(`web`)만 지우고 하위 모듈의 줄은 남김 / 줄은 남기고 폴더만 지움 | 막음 |
+| 모듈 branch가 다른 모듈의 폴더를 지움 | 막음 |
 | `restore_main` branch가 표에서 모듈의 줄을 지움 | 통과(승인자가 확인) |
 | branch를 만든 뒤 main에 하위 모듈(`page3`)이 더해짐 | 통과, 표에서 빠진 것으로 세지 않음 |
 | hook: main에 직접 push | 막음 |
@@ -415,7 +448,7 @@ cp /tmp/guard.bak guard.sh
 sed -i 's/\[ -z "\$gone" \] || stop/true || stop/' guard.sh                     # 모듈 폴더 소멸 검사를 끔
 python -m pytest tests/test_guard.py -q                                         # 실패해야 정상
 cp /tmp/guard.bak guard.sh
-sed -i 's/\[ -z "\$dropped" \] || stop/true || stop/' guard.sh                  # 표에서 빠진 모듈 검사를 끔
+sed -i 's/if \[ -n "\$p" \] \&\& removing "\$p"; then stop/if false; then stop/' guard.sh   # 남은 하위 모듈 검사를 끔
 python -m pytest tests/test_guard.py -q                                         # 실패해야 정상
 cp /tmp/guard.bak guard.sh
 ```
@@ -431,7 +464,7 @@ python -m pytest tests/test_guard.py -q                                         
 cp /tmp/guard.bak guard.sh
 ```
 
-2026-12-21 확인(로컬): 105개 모두 통과. 검사를 하나씩 끄면 다음 수만큼 실패했다.
+2026-12-21 확인(로컬): 111개 모두 통과. 검사를 하나씩 끄면 다음 수만큼 실패했다.
 
 | 끈 검사 | 실패한 시험 | 무엇을 놓치나 |
 |---|---:|---|
@@ -441,7 +474,7 @@ cp /tmp/guard.bak guard.sh
 | `update-git-workflow`의 모듈 검사 | 2 | 업데이트 PR의 모듈 변경, 모듈 표 변경 |
 | 새 모듈(`project` branch) | 2 | 새 모듈 더하기, 새 하위 모듈 더하기 |
 | 모듈 폴더 소멸 | 2 | 하위 모듈 폴더 삭제 |
-| 표에서 빠진 모듈 | 1 | 줄 삭제 |
+| 모듈 삭제: 지우는 모듈의 파일 허용 / 폴더를 남긴 줄 삭제 / 남은 하위 모듈 / 삭제 개수 예외 / 표가 있을 때만 | 3, 1, 1, 1, 1 | 모듈 삭제가 막힘, 줄만 지움, 하위 모듈의 폴더가 사라짐, 표 없이 맨 위 폴더를 지움 |
 | release branch 고정 | 2 | 만든 release branch에 다시 push, 삭제 |
 | 갈라진 시점과 비교(최신 main과 비교하게 바꿈) | 4 | 남이 merge한 것을 내 변경으로 셈 |
 | 모듈 branch의 공통 파일 목록 검사 | 7 | 목록 밖의 파일 변경 |
