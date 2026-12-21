@@ -6,7 +6,7 @@
 
 test는 두 묶음이다. 둘 다 plugin 저장소의 맨 위에서 시작한다.
 
-**설치 프로그램의 test**(98개, 약 20초)
+**설치 프로그램의 test**(99개, 약 20초)
 
 ```bash
 python3 -m pytest tests -q

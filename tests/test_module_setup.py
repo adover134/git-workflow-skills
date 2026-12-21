@@ -117,6 +117,10 @@ def test_branch_names_of_the_old_form_are_reported(repo, pushed):
     assert "core/login" in out.stderr
 
 
+def test_modules_lists_name_folder_and_owner(repo):
+    assert "core\tcore/\t담당: @a" in member(repo, "modules").stdout.splitlines()
+
+
 def test_branch_of_other_module_is_refused(repo):
     assert member(repo, "branch", "web", check=False).returncode == 1
 

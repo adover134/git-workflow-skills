@@ -378,7 +378,7 @@ def main():
     args = sys.argv[1:]
     if args == ["modules"]:
         for m in modules():
-            print(f"{m['name']}\t{m['path']}/\t{m['role']}\t담당: {m['owner'] or '없음'}")
+            print(f"{m['name']}\t{m['path']}/\t담당: {m['owner'] or '없음'}")   # 하는 일은 모듈의 README.md에 있다
         return
     if len(args) >= 2 and args[0] == "claim":
         return claim(args[1:])
