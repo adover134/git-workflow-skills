@@ -82,7 +82,6 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - main 보호 ruleset: `install.py ruleset [--with-pr] [--with-commit-names]`의 JSON을 보이고
      `gh api -X POST repos/<owner>/<repo>/rulesets --input -`로 만든다. 지우기 금지, force push 금지, PR 필수, 필수 검사(`guard`, `test`, AI 리뷰를 넣었으면 `report`, `.github/workflows/commit-names.yml`이 있으면 `commit-names`)다.
    - 팀장(정했으면 승인 담당자도)의 승인: `install.py ruleset-approvers`의 JSON으로 ruleset을 하나 더 만든다. CODEOWNERS에 적힌 사람 중 한 명이 승인해야 merge된다. 누구도 자기 PR을 승인할 수 없으므로, 팀장의 PR은 승인 담당자가 승인하거나 팀장이 관리자의 예외로 merge한다(PR 화면의 "bypass" 선택). 예외는 이 ruleset에만 걸려 `guard`와 `test`는 팀장도 통과해야 한다. `gh api repos/<owner>/<repo>/codeowners/errors`가 빈 목록인지 본다(없는 아이디, 쓰기 권한이 없는 사람이 나온다).
-   - 복구 지점 보호 ruleset: `install.py ruleset-backup`의 JSON으로 같은 명령을 한 번 더 실행한다. `backup.yml`이 main의 정상 push마다 옮기는 `backup/main`의 삭제와 force push를 막는다. main이 force push로 덮이면 이 branch가 덮이기 전의 main이다.
    - main의 release branch를 팀장만 만들게 하는 ruleset: `install.py ruleset-release`의 JSON으로 만든다. `guard`는 누가 push했는지 모르기 때문에 GitHub이 막는다.
    - 팀장의 branch(`project`, `update-git-workflow`, `restore_*`)를 팀장만 만들고 push하고 지우게 하는 ruleset: `install.py ruleset-lead`의 JSON으로 만든다. 모듈 표와 담당, 검사 파일, 복구는 저장소 관리 일이기 때문이다. 개인 계정 저장소는 예외를 사람이 아니라 역할(관리자)로만 줄 수 있다. 모듈 branch는 사람으로 막지 않는다. 다른 모듈 branch를 건드리지 않는 것은 팀의 약속이다.
    - 만든 release branch를 고정하는 ruleset: `install.py ruleset-release-frozen`의 JSON으로 만든다. 관리자도 바꾸거나 지울 수 없다. 안정 버전으로 되돌릴 때의 기준이기 때문이다.

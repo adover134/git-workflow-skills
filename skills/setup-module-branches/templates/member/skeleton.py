@@ -8,7 +8,7 @@ TABLE_RULE = "|---|---|---|"
 TABLE_FILE = "project/modules.md"   # 모듈 표
 # tests를 빼면 하위 모듈의 test까지 모아, 이름이 같은 test_layout.py끼리 충돌한다
 PY_TEST = "pip install -r requirements.txt pytest && python -m pytest tests"
-NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "backup", "docs", "data", "models"}
+NOT_MODULES = {".github", ".claude", ".githooks", "tests", "shared", "restore", "docs", "data", "models"}
 SEGMENT = r"[A-Za-z0-9][A-Za-z0-9.-]*"   # 폴더 이름. _는 모듈 이름에서 경로의 /를 나타내므로 쓰지 않는다
 NAME = rf"{SEGMENT}(?:_{SEGMENT})*"
 DEPENDS_ROW = "| 이 모듈이 부르는 모듈 |"   # 모듈 README에서 부르는 모듈을 적는 줄

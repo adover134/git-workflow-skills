@@ -761,12 +761,6 @@ def test_hook_blocks_push_to_main(repo):
     assert "main에 직접 push" in result.stderr
 
 
-def test_hook_blocks_push_to_backup(repo):
-    head = git(repo, "rev-parse", "HEAD").stdout.strip()
-    result = pre_push(repo, f"refs/heads/backup/main {head} refs/heads/backup/main 0\n")
-    assert result.returncode == 1
-    assert "backup" in result.stderr
-
 
 def test_hook_checks_branch_push(repo):
     branch(repo, "A")

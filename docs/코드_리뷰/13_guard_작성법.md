@@ -325,7 +325,6 @@ git fetch -q origin main </dev/null || stop "main을 확인하지 못했습니�
 main=$(git rev-parse FETCH_HEAD)
 while read -r _ commit ref remote; do
   [ "$ref" != refs/heads/main ] || stop "main에 직접 push할 수 없습니다. PR을 만드세요"
-  [[ $ref != refs/heads/backup/* ]] || stop "backup/ branch는 GitHub의 backup workflow만 옮깁니다"
   [[ $ref == refs/heads/* ]] || continue     # tag는 검사하지 않음
   if [[ $ref =~ ^refs/heads/(.+_)?release_v[0-9]+\.[0-9]+\.[0-9]+$ && ! $remote =~ ^0+$ ]]; then   # 원격에 이미 있다
     stop "release branch는 만든 뒤에 바꾸거나 지울 수 없습니다: ${ref#refs/heads/}. 고칠 것은 모듈 branch에서 고치고 새 버전을 만드세요"
@@ -335,7 +334,6 @@ while read -r _ commit ref remote; do
 done
 ```
 
-- `backup/`은 복구 지점이라 GitHub의 `backup.yml`만 옮긴다([설치가 하는 일](12_설치가_하는_일.md) ⑤).
 - `</dev/null`: hook의 표준 입력에는 push 목록이 들어 있다. `git fetch`가 그것을 읽어 버리면 아래 `while read`가 빈 목록을 받아 검사 없이 통과한다.
 - 내 컴퓨터의 `main`이 아니라 방금 받아 온 원격 main(`FETCH_HEAD`)과 비교한다. 오래된 로컬 main과 비교하면 merge base가 달라진다.
 - release branch는 원격에 없을 때만 올릴 수 있다. 삭제 검사보다 먼저 보아야 지우는 push도 막힌다.
@@ -421,7 +419,6 @@ done
 | `restore_main` branch가 모듈 표에서 모듈의 줄을 지움 | 통과(승인자가 확인) |
 | branch를 만든 뒤 main에 하위 모듈(`page3`)이 더해짐 | 통과, 모듈 표에서 빠진 것으로 세지 않음 |
 | hook: main에 직접 push | 막음 |
-| hook: `backup/main`에 push | 막음 |
 | hook: `A` branch에 남의 폴더 변경을 push | 막음 |
 | hook: 남의 PR이 merge된 최신 main과 비교 | 통과 |
 | hook: tag push, branch 삭제 | 통과 |
@@ -464,7 +461,7 @@ python -m pytest tests/test_guard.py -q                                         
 cp /tmp/guard.bak guard.sh
 ```
 
-2026-12-21 확인(로컬): 111개 모두 통과. 검사를 하나씩 끄면 다음 수만큼 실패했다.
+2026-12-21 확인(로컬): 110개 모두 통과. 검사를 하나씩 끄면 다음 수만큼 실패했다.
 
 | 끈 검사 | 실패한 시험 | 무엇을 놓치나 |
 |---|---:|---|

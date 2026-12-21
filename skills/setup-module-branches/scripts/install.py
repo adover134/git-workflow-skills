@@ -12,7 +12,6 @@ USAGE = """사용:
   python3 install.py tree <설계 파일.json> [--with-pr]
   python3 install.py ruleset [--with-pr] [--with-commit-names]
   python3 install.py ruleset-approvers
-  python3 install.py ruleset-backup
   python3 install.py ruleset-release
   python3 install.py ruleset-release-frozen
   python3 install.py ruleset-lead
@@ -84,7 +83,7 @@ def tree(mods, with_pr):
              "├── .gitignore", "├── guard.sh             모듈 경계 검사",
              "├── tests/test_guard.py  guard.sh의 test",
              "├── tests/test_module_table.py  guard.sh와 skeleton.py가 모듈 표를 같게 읽는지",
-             "├── .github/workflows/   guard.yml, test.yml(모듈 표를 읽어 모듈마다 test), backup.yml(복구 지점 backup/main)" + (", pr.yml" if with_pr else ""),
+             "├── .github/workflows/   guard.yml, test.yml(모듈 표를 읽어 모듈마다 test)" + (", pr.yml" if with_pr else ""),
              "├── .claude/skills/module-setup/  팀원용 skill(/module-setup). clone하면 함께 온다",
              "├── .claude/module/setup.py       팀원 설정과 모듈 추가 script(skeleton.py와 함께)",
              "├── .claude/hooks/module_session.py  세션 시작 때 내 모듈을 알리거나 정하라고 알린다",
@@ -129,7 +128,6 @@ def common_files(with_pr):
         "guard.sh": text("guard.sh"),
         ".github/workflows/guard.yml": text("guard.yml"),
         ".github/workflows/test.yml": text("test.yml"),
-        ".github/workflows/backup.yml": text("backup.yml"),
         "tests/test_guard.py": text("test_guard.py"),
         "tests/test_module_table.py": text("test_module_table.py"),
     }
@@ -272,17 +270,6 @@ def approvers_ruleset():
     }, ensure_ascii=False, indent=2)
 
 
-def backup_ruleset():
-    return json.dumps({
-        "name": "복구 지점 보호",
-        "target": "branch",
-        "enforcement": "active",
-        "conditions": {"ref_name": {"include": ["refs/heads/backup/*"], "exclude": []}},
-        "bypass_actors": [],
-        "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}],
-    }, ensure_ascii=False, indent=2)
-
-
 def release_ruleset():
     """main의 release branch를 저장소 관리자(팀장)만 만들게 하는 ruleset JSON을 반환한다."""
     # guard는 누가 push했는지 모르므로 GitHub이 막는다. 모듈의 core_release_v1.0.0은 걸리지 않는다
@@ -334,8 +321,6 @@ def main():
         return print(codeowners(args[1:]))
     if args[:1] == ["ruleset-approvers"] and len(args) == 1:
         return print(approvers_ruleset())
-    if args[:1] == ["ruleset-backup"] and len(args) == 1:
-        return print(backup_ruleset())
     if args == ["ruleset-release"]:
         return print(release_ruleset())
     if args == ["ruleset-release-frozen"]:
