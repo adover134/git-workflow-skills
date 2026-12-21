@@ -15,6 +15,7 @@ USAGE = """사용:
   python3 install.py ruleset-backup
   python3 install.py ruleset-release
   python3 install.py ruleset-release-frozen
+  python3 install.py ruleset-lead
   python3 install.py codeowners @팀장 [@승인담당자 ...]
 처음 설치할 때 이름이 겹치는 파일: --keep=<파일,...> 또는 --overwrite=<파일,...>
 내 설정(--update와 함께): --save=<파일,...> --reason="<이유>" | --apply=<파일,...> | --forget=<파일,...>
@@ -306,6 +307,21 @@ def frozen_ruleset():
     }, ensure_ascii=False, indent=2)
 
 
+def lead_ruleset():
+    """팀장의 branch를 저장소 관리자(팀장)만 만들고 push하고 지우게 하는 ruleset JSON을 반환한다."""
+    # 모듈 표와 담당(project), 검사 파일(update-git-workflow), 복구(restore_*)는 저장소 관리 일이다.
+    # 개인 계정 저장소의 예외는 사람이 아니라 역할로만 줄 수 있어, 관리자 역할을 예외로 둔다
+    return json.dumps({
+        "name": "팀장 branch 보호",
+        "target": "branch",
+        "enforcement": "active",
+        "conditions": {"ref_name": {"include": ["refs/heads/project", "refs/heads/update-git-workflow", "refs/heads/restore_*"],
+                                    "exclude": []}},
+        "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}],   # 5 = admin
+        "rules": [{"type": "creation"}, {"type": "update"}, {"type": "deletion"}, {"type": "non_fast_forward"}],
+    }, ensure_ascii=False, indent=2)
+
+
 def main():
     argv = sys.argv[1:]
     with_pr = "--with-pr" in argv
@@ -323,6 +339,8 @@ def main():
         return print(release_ruleset())
     if args == ["ruleset-release-frozen"]:
         return print(frozen_ruleset())
+    if args == ["ruleset-lead"]:
+        return print(lead_ruleset())
     if args[:1] == ["tree"] and len(args) == 2:
         return print(tree(load_spec(args[1]), with_pr))
     update = "--update" in argv and len(args) == 1

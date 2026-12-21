@@ -224,6 +224,13 @@ def test_only_the_admin_creates_main_releases(tmp_path):
     assert [a["actor_id"] for a in rules["bypass_actors"]] == [5]
 
 
+def test_only_the_admin_pushes_lead_branches(tmp_path):
+    rules = json.loads(run(tmp_path, sys.executable, str(INSTALL), "ruleset-lead").stdout)
+    assert rules["conditions"]["ref_name"]["include"] == ["refs/heads/project", "refs/heads/update-git-workflow", "refs/heads/restore_*"]
+    assert [r["type"] for r in rules["rules"]] == ["creation", "update", "deletion", "non_fast_forward"]
+    assert [a["actor_id"] for a in rules["bypass_actors"]] == [5]
+
+
 def test_nobody_changes_a_release_branch(tmp_path):
     rules = json.loads(run(tmp_path, sys.executable, str(INSTALL), "ruleset-release-frozen").stdout)
     assert rules["bypass_actors"] == []
