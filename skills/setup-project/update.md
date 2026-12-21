@@ -10,7 +10,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py"` (아래에
 2. **저장소 확인**
    - 저장소 맨 위인지(`git rev-parse --show-toplevel`) 본다. `git status --short`가 비어 있지 않으면 목록을 보이고 먼저 commit할지 묻는다.
    - 맞출 skill은 `setup-project`의 1단계에서 찾은 것이다.
-   - `guard.sh`가 있고 원격에 main이 있는 저장소(`git ls-remote --heads origin main`)는 main에 직접 push할 수 없다. 최신 main에서 `update-git-workflow` branch를 만들지 묻는다 ✋ (`git fetch origin main && git switch --no-track -c update-git-workflow origin/main`. 이미 있으면 `git switch update-git-workflow && git merge origin/main`). 이 branch는 검사 파일과 공통 파일만 바꾸고 모듈 구조(모듈 폴더, `project/`)는 건드리지 않는다. 원격에 main이 없으면 설치하다 멈춘 것이므로 지금 branch에서 한다.
+   - `guard.sh`가 있고 원격에 main이 있는 저장소(`git ls-remote --heads origin main`)는 main에 직접 push할 수 없다. 설치가 만든 `update-git-workflow` branch로 옮겨 최신 main을 합친다(`git fetch origin && git switch update-git-workflow && git merge origin/main`). 0.30.0 이하로 설치해 이 branch가 없으면 최신 main에서 만들지 묻는다 ✋ (`git switch --no-track -c update-git-workflow origin/main`). 다 쓴 뒤에도 지우지 않는다. 이 branch는 검사 파일과 공통 파일만 바꾸고 모듈 구조(모듈 폴더, `project/`)는 건드리지 않는다. 원격에 main이 없으면 설치하다 멈춘 것이므로 지금 branch에서 한다.
 3. **바뀔 것 보이기** ✋: 맞출 skill마다 `setup-release`, `setup-commit-rules`, `setup-module-branches`의 순서로 실행한다.
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py" --update . --dry-run

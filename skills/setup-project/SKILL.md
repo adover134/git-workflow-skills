@@ -37,7 +37,7 @@ argument-hint: "[모듈,...]"
 
 2. **시작 commit** ✋
    README를 담은 commit이 없으면 프로젝트 이름과 한 줄 설명을 묻고 `README.md`를 만든다. test가 만드는 캐시가 다음 단계의 commit에 섞이지 않도록 `.gitignore`에 `__pycache__/`, `.pytest_cache/`를 함께 넣는다. 두 파일을 commit한다(`[문서] 프로젝트 시작`). 이 commit이 `v0.0.0`이 된다. README가 이미 있으면 `.gitignore`만 확인한다.
-   원격이 없으면 GitHub에 저장소를 만들지 묻는다. 무료 계정은 public 저장소여야 GitHub이 main 보호를 강제한다. main을 push한다(`git push -u origin main`). 그다음 `update-git-workflow` branch를 만들어 옮긴다(`git switch -c update-git-workflow`). 3\~5단계는 이 branch에 commit하고, 5단계가 PR로 main에 합친다. plugin의 파일은 업데이트할 때도 이 branch로 바꾼다.
+   원격이 없으면 GitHub에 저장소를 만들지 묻는다. 무료 계정은 public 저장소여야 GitHub이 main 보호를 강제한다. main을 push한다(`git push -u origin main`). 그다음 `update-git-workflow` branch를 만들어 옮긴다(`git switch -c update-git-workflow`). 3\~5단계는 이 branch에 commit하고, 5단계가 PR로 main에 합친다. 이 branch는 설치 프로그램의 설치 폴더처럼 plugin의 자리라 지우지 않고, 업데이트와 customize도 이 branch로 한다.
 3. **버전 확정 규칙**: `setup-release`의 절차를 따른다.
    - 작업 branch는 `main`이다(모듈 구조는 main에 PR로 합친다). release prefix는 `release_`다(모듈 저장소의 branch 이름에는 `/`를 쓰지 않는다).
    - 마지막에 그 skill이 쓴 파일만 이름을 지정해 commit한다(`[설정] 버전 확정 규칙 추가`). 폴더째 넣지 않는다. 다음 skill의 확인 단계가 깨끗한 상태에서 시작하게 하기 위해서다.
