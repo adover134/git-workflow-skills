@@ -1,12 +1,13 @@
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1] / "templates"
 IGNORE = [".env", ".venv/", "data/", "models/", ".claude/settings.local.json", "__pycache__/", ".pytest_cache/"]
 USAGE = """사용:
-  python3 install.py lead <저장소> <설계 파일.json> [--with-pr] [--dry-run]
+  python3 install.py lead <저장소> <설계 파일.json> [--with-pr] [--lead=@아이디] [--dry-run]
   python3 install.py --update <저장소> [--dry-run]
   python3 install.py tree <설계 파일.json> [--with-pr]
   python3 install.py ruleset [--with-pr] [--with-commit-names] [--approvals=N]
@@ -19,8 +20,8 @@ USAGE = """사용:
 내 설정(--update와 함께): --save=<파일,...> --reason="<이유>" | --apply=<파일,...> | --forget=<파일,...>
 """
 SPEC_FORMAT = """
-{"lead": "@팀장", "modules": [{"name", "role", "owner", "depends": [...], "path": 폴더(기본 name. core_login이면 core 안의 login), "test": 명령(기본 pytest)}]}
-모듈 관리 모듈 project(폴더 project/, 담당 lead)는 적지 않아도 맨 앞에 더한다
+{"modules": [{"name", "role", "owner", "depends": [...], "path": 폴더(기본 name. core_login이면 core 안의 login), "test": 명령(기본 pytest)}]}
+모듈 관리 모듈 project(폴더 project/, 담당은 설치하는 사람)는 적지 않아도 맨 앞에 더한다
 하위 모듈은 path를 상위 모듈 안에 둔다(예: {"name": "web_src_pages_page1", "path": "web/src/pages/page1"})"""
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(HERE / "member"))
@@ -38,15 +39,27 @@ def project_module(lead=""):
     return module("project", "project", "모듈 표, 모듈 추가, 담당 정하기", lead, test="true")
 
 
-def load_spec(path):
+def installer_id(argv):
+    """설치하는 사람의 GitHub 아이디를 @아이디로 돌려준다."""
+    given = next((a.split("=", 1)[1] for a in argv if a.startswith("--lead=")), "")
+    if given:
+        return given if given.startswith("@") else "@" + given
+    try:
+        login = subprocess.run(["gh", "api", "user", "--jq", ".login"], capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        login = ""
+    return "@" + login if login else die("설치하는 사람의 GitHub 아이디를 알 수 없습니다. gh auth login을 하거나 --lead=@아이디를 줍니다")
+
+
+def load_spec(path, lead=""):
     """설계 파일에서 모듈 목록을 읽는다. 경로가 -이면 stdin에서 읽는다."""
     try:
         text = sys.stdin.read() if path == "-" else Path(path).read_text()
         spec = json.loads(text)
         mods = [module(m["name"], m.get("path", ""), m.get("role", ""), m.get("owner", ""),
                        m.get("depends", []), m.get("test", "")) for m in spec["modules"]]
-        if "project" not in {m["name"] for m in mods}:   # 모듈 표와 모듈 추가, 담당 정하기를 맡는다
-            mods.insert(0, project_module(spec.get("lead", "")))
+        if "project" not in {m["name"] for m in mods}:   # 모듈 표와 모듈 추가, 담당 정하기를 맡는다. 담당은 설치하는 팀장
+            mods.insert(0, project_module(lead))
             spec["modules"].insert(0, {"path": "project"})
         for m, raw in sorted(zip(mods, spec["modules"]), key=lambda x: len(x[0]["name"])):   # 상위 모듈부터
             if not raw.get("path"):
@@ -304,7 +317,7 @@ def main():
         die(f"git 저장소 맨 위가 아닙니다: {repo}")
     if update:
         return update_modules(repo, argv)
-    install(repo, load_spec(args[2]), with_pr, argv, False)
+    install(repo, load_spec(args[2], installer_id(argv)), with_pr, argv, False)
 
 
 if __name__ == "__main__":

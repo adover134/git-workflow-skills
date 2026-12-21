@@ -57,7 +57,7 @@ def repo(tmp_path, monkeypatch):
     run(repo, "git", "switch", "-q", "-c", "main", check=False)
     run(repo, "git", "config", "core.hooksPath", ".githooks")
     run(repo, "git", "commit", "-q", "--allow-empty", "-m", "시작")
-    out = run(repo, sys.executable, str(INSTALL), "lead", ".", "-", stdin=json.dumps(SPEC)).stdout
+    out = run(repo, sys.executable, str(INSTALL), "lead", ".", "-", "--lead=@lead", stdin=json.dumps(SPEC)).stdout
     (repo / "README.md").write_text("# 시험\n\n" + out.split("README.md에 더할 줄:\n")[1])
     run(repo, "git", "add", "-A")
     run(repo, "git", "commit", "-qm", "뼈대")
@@ -136,9 +136,16 @@ def test_owner_is_written_on_the_project_branch(repo):
 
 
 def test_installer_adds_the_project_module(repo):
-    assert "| `project` | [`project/`](project/) |" in (repo / "project/modules.md").read_text()
+    assert "| `project` | [`project/`](project/) | 모듈 표, 모듈 추가, 담당 정하기 | @lead |" in (repo / "project/modules.md").read_text()
     assert "(project/modules.md)" in (repo / "README.md").read_text()
     assert (repo / "project").is_dir()
+
+
+def test_installer_without_github_id_stops(tmp_path):
+    run(tmp_path, "git", "init", "-q", "-b", "main", "r")
+    out = subprocess.run([sys.executable, str(INSTALL), "lead", ".", "-", "--dry-run"], cwd=tmp_path / "r",
+                         env={**ENV, "PATH": ""}, input=json.dumps(SPEC), capture_output=True, text=True)
+    assert out.returncode != 0 and "--lead=@아이디" in out.stderr
 
 
 @pytest.mark.parametrize("args", [("login", "--path", "core/login"), ("restore_x",), ("update-git-workflow",), ("main",), ("core_release_v1.0.0",), ("core_src_login",), ("core_login", "--path", "core/src/login")])

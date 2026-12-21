@@ -13,7 +13,7 @@ SPEC = json.dumps({"modules": [{"name": "core", "role": "계산"}, {"name": "web
 SETUP = {
     "setup-release": ((".", "main", "release/", "README를 고친다"), ".claude/hooks/git_guard.py"),
     "setup-commit-rules": ((".", "기능,오류", "--work=main"), ".claude/hooks/commit_reminder.py"),
-    "setup-module-branches": (("lead", ".", "-", "--with-pr"), "guard.sh"),
+    "setup-module-branches": (("lead", ".", "-", "--with-pr", "--lead=@t"), "guard.sh"),
 }
 SKILLS = list(SETUP)
 
