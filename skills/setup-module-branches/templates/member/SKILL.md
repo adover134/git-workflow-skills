@@ -64,7 +64,7 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
 
 용량을 줄이거나 쓰지 않는 모듈을 정리할 때 한다. 모듈 표와 폴더를 함께 지우는 `project` branch의 PR이다.
 
-1. **정하기** (묻고): 지울 모듈. 안의 하위 모듈은 폴더와 모듈 표의 줄이 함께 지워진다. 지울 하위 모듈을 보이고 확인한다. `python3 .claude/module/setup.py modules`로 지금 모듈을 보인다.
+1. **정하기** (묻고): 지울 모듈. 안의 하위 모듈도 늘 함께 지워진다(폴더와 모듈 표의 줄). 하위 모듈만 남기는 방법은 없다. 함께 지워질 하위 모듈을 알린다. `python3 .claude/module/setup.py modules`로 지금 모듈을 보인다.
 2. **지우기** (승인 받고): `python3 .claude/module/setup.py remove <모듈> [<모듈> ...]`. `project` branch로 옮겨 폴더를 지우고, 모듈 표에서 그 모듈과 모든 하위 모듈의 줄을 지운다. commit은 하지 않는다.
 3. **확인**: `git status --short`로 지운 폴더와 모듈 표를 보인다.
 4. **올리기** (승인 받고): commit하고 `git push -u origin project`, PR을 연다.
