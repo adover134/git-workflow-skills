@@ -224,6 +224,12 @@ def test_only_the_admin_creates_main_releases(tmp_path):
     assert [a["actor_id"] for a in rules["bypass_actors"]] == [5]
 
 
+def test_only_the_lead_approves_the_project_folder(tmp_path):
+    lines = run(tmp_path, sys.executable, str(INSTALL), "codeowners", "@lead", "@qa").stdout.splitlines()
+    assert "* @lead @qa" in lines
+    assert lines[-1] == "/project/ @lead"   # 뒤의 줄이 우선한다
+
+
 def test_only_the_admin_pushes_lead_branches(tmp_path):
     rules = json.loads(run(tmp_path, sys.executable, str(INSTALL), "ruleset-lead").stdout)
     assert rules["conditions"]["ref_name"]["include"] == ["refs/heads/project", "refs/heads/update-git-workflow", "refs/heads/restore_*"]

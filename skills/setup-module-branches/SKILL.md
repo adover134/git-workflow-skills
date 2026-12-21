@@ -64,7 +64,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    `project` 모듈의 담당은 `gh api user`로 읽은 설치하는 사람의 아이디다. 읽지 못하면 명령이 멈추므로 `gh auth login`을 하거나 `--lead=@아이디`를 준다. 이 명령이 만들 폴더 구조와 파일 목록을 출력한다. 기본 test(pytest)인 모듈마다 `README.md`(하는 일, 부르는 모듈, 연결 방법을 적을 자리), `requirements.txt`(가상환경은 모듈마다 따로), `src/.gitkeep`(빈 폴더도 원격에 보이게), `tests/test_layout.py`(모듈마다 test가 하나는 있어야 test.yml이 통과한다)가 생긴다. 다른 test의 모듈에는 `README.md`만 생긴다. `project/`에는 모듈 표 `modules.md`(모듈, 담당, test)가 생긴다. 하는 일과 부르는 모듈은 표가 아니라 각 모듈의 `README.md`에 들어간다. `test.yml`은 `project/modules.md`의 모듈 표를 읽어 모듈마다 그 폴더에서 test 명령을 돌린다. 맨 위에는 검사 파일, workflow, `.gitignore`, 팀원용 `/module-setup` skill과 그 script, 세션 시작 hook(`.claude/settings.json`)이 생긴다.
    구조를 보이고 고칠 것을 묻는다. 고치면 JSON을 고쳐 다시 보인다. `확인 필요`로 나온 파일이 있으면 명령이 차이를 보이고 멈춘다. 아래 "이미 있는 파일"대로 정한다.
 5. **구조 만들기**: 같은 JSON으로 같은 명령을 `--dry-run` 없이.
-   3단계에서 승인 담당자를 정했으면 `install.py codeowners @<팀장> @<승인담당자>`의 출력을 `.github/CODEOWNERS`로 쓴다. 이미 있으면 덮어쓰지 않고 차이를 보이고 묻는다.
+   3단계에서 승인 담당자를 정했으면 `install.py codeowners @<팀장> @<승인담당자>`의 출력을 `.github/CODEOWNERS`로 쓴다. `project/`(모듈 표, 담당, 공통 파일 목록)는 팀장만 승인하게 적힌다. 이미 있으면 덮어쓰지 않고 차이를 보이고 묻는다.
 6. **README.md와 CLAUDE.md** ✋: 4단계가 출력한 모듈 표 link 한 줄을 `README.md`에, "모듈 규칙" 절을 `CLAUDE.md`에 더할 diff를 보이고, 승인을 받은 뒤 고친다. 파일이 없으면 새로 만든다.
 7. **test**
    - `python3 -m pytest tests -q` (guard 시험과 모듈 표 읽기 시험)

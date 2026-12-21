@@ -250,7 +250,9 @@ def ruleset(with_pr, approvals, with_commit_names=False):
 def codeowners(people):
     if bad := [x for x in people if not re.fullmatch(r"@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9_.-]+)?", x)]:
         die(f"GitHub 아이디는 @아이디나 @조직/팀으로 적습니다: {bad}")
-    return "# 모든 PR을 승인할 사람: 팀장과 승인 담당자(테스트 담당자 등). 이 중 한 명이 승인하면 된다\n* " + " ".join(people)
+    # 뒤의 줄이 앞의 줄보다 우선한다. 모듈 표와 담당(project/)은 권한을 주는 일이라 팀장만 승인한다
+    return ("# 모든 PR을 승인할 사람: 팀장과 승인 담당자(테스트 담당자 등). 이 중 한 명이 승인하면 된다\n* " + " ".join(people) +
+            "\n# 모듈 표, 담당, 공통 파일 목록: 팀장만 승인한다\n/project/ " + people[0])
 
 
 def approvers_ruleset():
