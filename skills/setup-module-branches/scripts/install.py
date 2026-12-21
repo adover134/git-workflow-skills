@@ -114,7 +114,7 @@ def text(name):
 def claude_section(first):
     return (text("claude_section.md")
             .replace("(`A` branch는 A 모듈의 폴더와 공통 파일만 고친다)", f"(`{first['name']}` branch는 {first['name']} 모듈의 폴더와 공통 파일만 고친다)")
-            .replace("`git add A/`", f"`git add {first['path']}/`"))
+            .replace("`git add A/ ", f"`git add {first['path']}/ "))
 
 
 def common_files(with_pr):

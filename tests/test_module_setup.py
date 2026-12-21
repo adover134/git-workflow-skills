@@ -141,6 +141,14 @@ def test_installer_adds_the_project_module(repo):
     assert (repo / "project").is_dir()
 
 
+def test_claude_section_example_uses_a_real_module():
+    sys.path.insert(0, str(INSTALL.parent))
+    import install
+    text = install.claude_section({"name": "core", "path": "core"})
+    assert "(`core` branch는 core 모듈의" in text and "`git add core/ " in text
+    assert "`A` branch" not in text and "git add A/" not in text
+
+
 def test_installer_without_github_id_stops(tmp_path):
     run(tmp_path, "git", "init", "-q", "-b", "main", "r")
     out = subprocess.run([sys.executable, str(INSTALL), "lead", ".", "-", "--dry-run"], cwd=tmp_path / "r",
