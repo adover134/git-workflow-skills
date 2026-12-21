@@ -239,6 +239,21 @@ def test_module_update_works_without_record(repo):
     assert (repo / "review.py").exists() and json.loads((repo / RECORD).read_text())[skill]["args"] == {"with_pr": True}
 
 
+def test_update_moves_the_readme_table_to_the_project_module(repo):
+    """0.27.0 이하처럼 README에 표가 있으면 project/modules.md를 만들고 README는 둔다."""
+    skill = "setup-module-branches"
+    install(repo, skill)
+    table = (repo / "project/modules.md").read_text()
+    old = "# trial\n\n" + "\n".join(line for line in table.splitlines() if "`project`" not in line) + "\n"
+    (repo / "README.md").write_text(old)
+    shutil.rmtree(repo / "project")
+    commit(repo)
+    assert update(repo, skill).returncode == 0
+    assert (repo / "project/modules.md").read_text() == table
+    assert (repo / "project/README.md").exists()
+    assert (repo / "README.md").read_text() == old
+
+
 @pytest.mark.parametrize("flag", ["--keep=없는파일", "--overwrite=없는파일"])
 def test_unknown_file_name_stops(repo, flag):
     assert install(repo, "setup-release", flag).returncode == 1 and not (repo / ".claude").exists()

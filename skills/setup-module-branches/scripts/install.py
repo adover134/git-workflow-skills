@@ -34,6 +34,10 @@ def die(msg):
     sys.exit(msg)
 
 
+def project_module(lead=""):
+    return module("project", "project", "모듈 표, 모듈 추가, 담당 정하기", lead, test="true")
+
+
 def load_spec(path):
     """설계 파일에서 모듈 목록을 읽는다. 경로가 -이면 stdin에서 읽는다."""
     try:
@@ -42,7 +46,7 @@ def load_spec(path):
         mods = [module(m["name"], m.get("path", ""), m.get("role", ""), m.get("owner", ""),
                        m.get("depends", []), m.get("test", "")) for m in spec["modules"]]
         if "project" not in {m["name"] for m in mods}:   # 모듈 표와 모듈 추가, 담당 정하기를 맡는다
-            mods.insert(0, module("project", "project", "모듈 표, 모듈 추가, 담당 정하기", spec.get("lead", ""), test="true"))
+            mods.insert(0, project_module(spec.get("lead", "")))
             spec["modules"].insert(0, {"path": "project"})
         for m, raw in sorted(zip(mods, spec["modules"]), key=lambda x: len(x[0]["name"])):   # 상위 모듈부터
             if not raw.get("path"):
@@ -153,6 +157,10 @@ def gitignore_lines(repo):
 
 def install(repo, spec, with_pr, argv, update):
     modules = {} if update else new_module_files(repo, spec)
+    if update and spec and not (repo / TABLE_FILE).exists():   # 0.27.0 이하: README의 표를 project/modules.md로 옮긴다
+        mods = spec if "project" in {m["name"] for m in spec} else [project_module()] + spec
+        modules = {k: v or "" for k, v in module_files(mods[0]).items() if not (repo / k).exists()}
+        modules[TABLE_FILE] = modules_doc(mods)
     job = Install(repo, "setup-module-branches", {"with_pr": with_pr}, common_files(with_pr), merge,
                   text("claude_section.md"), argv, executable=("guard.sh",),
                   filled=claude_section({"name": "{{모듈}}", "path": "{{폴더}}"}))
