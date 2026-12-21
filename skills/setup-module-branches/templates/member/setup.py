@@ -325,7 +325,7 @@ def claim(argv):
 
 
 def remove(names):
-    """모듈 표의 해당 모듈의 줄과 그 폴더를 지우는 branch를 만든다."""
+    """모듈 표의 해당 모듈과 그 하위 모듈의 줄, 그 폴더를 지우는 branch를 만든다."""
     need_lead("모듈 삭제")
     mods = modules()
     if not main_table():
@@ -333,9 +333,10 @@ def remove(names):
     if PROJECT in names:
         sys.exit(f"{PROJECT} 모듈은 모듈 표를 맡으므로 지울 수 없습니다")
     gone = known(names, mods)
-    left = [m["name"] for m in mods if m["name"] not in names and any(inside(m["path"], g["path"]) for g in gone)]
-    if left:   # 남은 하위 모듈의 폴더가 함께 사라져 그 담당의 권한이 사라진다
-        sys.exit(f"지우는 모듈 안에 하위 모듈이 있습니다: {', '.join(left)}. 함께 지웁니다: remove {' '.join(names + left)}")
+    # 하위 모듈의 폴더는 지우는 폴더 안에 있어 함께 사라지므로, 모듈 표에서 그 줄도 지운다
+    subs = [m for m in mods if m["name"] not in names and any(inside(m["path"], g["path"]) for g in gone)]
+    gone += subs
+    names = names + [m["name"] for m in subs]
     to_project()
     tops = [g["path"] for g in gone if not any(g is not h and inside(g["path"], h["path"]) for h in gone)]
     git("rm", "-r", "-q", "--sparse", "--", *tops)   # 숨긴 폴더도 지운다
@@ -346,6 +347,8 @@ def remove(names):
     table.write_text(text)
     print(f"branch {PROJECT} (원격의 {PROJECT}와 최신 main을 합침). commit하지 않았다")
     print("지운 것: " + ", ".join(t + "/" for t in tops) + f", {table.relative_to(ROOT)}의 줄 " + ", ".join(names))
+    if subs:
+        print("함께 지운 하위 모듈: " + ", ".join(m["name"] for m in subs))
     print("merge된 뒤 모듈 branch를 지웁니다: git push origin --delete " + " ".join(names))
 
 
