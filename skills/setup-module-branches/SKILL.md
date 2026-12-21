@@ -48,9 +48,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - `.claude/hooks/git_guard.py`(`/git-workflow:setup-release`), `.githooks/commit-msg`(`/git-workflow:setup-commit-rules`)가 있는지 알린다. 없어도 진행할 수 있다. `git_guard.py`의 `RELEASE_PREFIX`가 `release_`가 아니면 `setup-release`의 처음 설치하는 명령을 release prefix `release_`로 다시 실행할지 묻는다. `/`가 든 branch는 `guard`가 막는다.
 3. **나머지 정하기** ✋
    - AI 리뷰(`--with-pr`)를 넣을지. PR마다 GitHub의 컴퓨터에서 `gemma4:12b`가 diff를 읽고 변경 보고서를 단다. 작은 diff에 약 4분, merge를 막지 않는다. 문서, lock 파일, 데이터는 보내지 않는다(`review.py`의 `SKIP`을 저장소에 맞게 고친다). public 저장소는 무료, private 무료 계정은 한 달 약 2,000분 안에서 쓴다.
-   - 혼자인지 팀인지. 팀이면 merge 전에 누구의 승인을 받을지 고르게 한다.
-     - 승인 담당자나 팀장 한 명(권장): 승인 담당자는 테스트 담당자처럼 merge 전에 PR을 확인하는 사람이다. 모듈 담당과는 다른 역할이다. 팀장과 승인 담당자의 GitHub 아이디를 묻는다. 팀장은 저장소 관리자, 승인 담당자는 저장소에 쓰기 권한이 있는 사람이어야 한다.
-     - 아무나 한 명: 10단계의 `--approvals=1`.
+   - 팀장의 GitHub 아이디와, 따로 둘 승인 담당자가 있는지 묻는다. merge 전의 승인은 팀장이 맡고, 승인 담당자를 정하면 그 사람도 승인할 수 있다. 승인 담당자는 테스트 담당자처럼 merge 전에 PR을 확인하는 사람이고, 모듈 담당과는 다른 역할이다. 팀장은 저장소 관리자, 승인 담당자는 저장소에 쓰기 권한이 있는 사람이어야 한다.
 4. **구조 설계 보이기** ✋
    1단계의 답을 설계 JSON으로 만들어 stdin으로 넘긴다. 파일로 저장하지 않는다.
    ```bash
@@ -64,7 +62,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    `project` 모듈의 담당은 `gh api user`로 읽은 설치하는 사람의 아이디다. 읽지 못하면 명령이 멈추므로 `gh auth login`을 하거나 `--lead=@아이디`를 준다. 이 명령이 만들 폴더 구조와 파일 목록을 출력한다. 기본 test(pytest)인 모듈마다 `README.md`(하는 일, 부르는 모듈, 연결 방법을 적을 자리), `requirements.txt`(가상환경은 모듈마다 따로), `src/.gitkeep`(빈 폴더도 원격에 보이게), `tests/test_layout.py`(모듈마다 test가 하나는 있어야 test.yml이 통과한다)가 생긴다. 다른 test의 모듈에는 `README.md`만 생긴다. `project/`에는 모듈 표 `modules.md`(모듈, 담당, test)가 생긴다. 하는 일과 부르는 모듈은 표가 아니라 각 모듈의 `README.md`에 들어간다. `test.yml`은 `project/modules.md`의 모듈 표를 읽어 모듈마다 그 폴더에서 test 명령을 돌린다. 맨 위에는 검사 파일, workflow, `.gitignore`, 팀원용 `/module-setup` skill과 그 script, 세션 시작 hook(`.claude/settings.json`)이 생긴다.
    구조를 보이고 고칠 것을 묻는다. 고치면 JSON을 고쳐 다시 보인다. `확인 필요`로 나온 파일이 있으면 명령이 차이를 보이고 멈춘다. 아래 "이미 있는 파일"대로 정한다.
 5. **구조 만들기**: 같은 JSON으로 같은 명령을 `--dry-run` 없이.
-   3단계에서 승인 담당자를 정했으면 `install.py codeowners @<팀장> @<승인담당자>`의 출력을 `.github/CODEOWNERS`로 쓴다. `project/`(모듈 표, 담당, 공통 파일 목록)는 팀장만 승인하게 적힌다. 이미 있으면 덮어쓰지 않고 차이를 보이고 묻는다.
+   `install.py codeowners @<팀장> [@<승인담당자>]`의 출력을 `.github/CODEOWNERS`로 쓴다. `project/`(모듈 표, 담당, 공통 파일 목록)는 팀장만 승인하게 적힌다. 이미 있으면 덮어쓰지 않고 차이를 보이고 묻는다.
 6. **README.md와 CLAUDE.md** ✋: 4단계가 출력한 모듈 표 link 한 줄을 `README.md`에, "모듈 규칙" 절을 `CLAUDE.md`에 더할 diff를 보이고, 승인을 받은 뒤 고친다. 파일이 없으면 새로 만든다.
 7. **test**
    - `python3 -m pytest tests -q` (guard 시험과 모듈 표 읽기 시험)
@@ -80,9 +78,9 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
 8. **.gitignore 확인**: `git status --short --untracked-files=all`에 캐시나 도구 상태 폴더(예: `.omc/`)가 보이면 `.gitignore`에 더할지 묻는다.
 9. **원격에 올리기** ✋: 바뀐 파일을 이 저장소의 commit 규칙에 따라 commit하고 main에 push한다. main에 직접 올리는 push는 main 보호를 켜기 전, 이 한 번뿐이다. push 전에 비밀값이 없는지 본다. push 뒤 `git ls-tree -r --name-only origin/main`으로 원격에 구조가 그대로 있는지 보인다.
 10. **GitHub 설정** ✋: 각 명령을 실행하기 전에 내용을 보인다. 저장소 관리자 권한이 있어야 된다.
-   - main 보호 ruleset: `install.py ruleset [--with-pr] [--with-commit-names] [--approvals=1]`의 JSON을 보이고
+   - main 보호 ruleset: `install.py ruleset [--with-pr] [--with-commit-names]`의 JSON을 보이고
      `gh api -X POST repos/<owner>/<repo>/rulesets --input -`로 만든다. 지우기 금지, force push 금지, PR 필수, 필수 검사(`guard`, `test`, AI 리뷰를 넣었으면 `report`, `.github/workflows/commit-names.yml`이 있으면 `commit-names`)다.
-   - 승인 담당자나 팀장의 승인(3단계에서 골랐을 때): 위의 ruleset은 `--approvals` 없이 만들고, `install.py ruleset-approvers`의 JSON으로 ruleset을 하나 더 만든다. 누구도 자기 PR을 승인할 수 없으므로, 팀장의 PR은 승인 담당자가 승인하거나 팀장이 관리자의 예외로 merge한다(PR 화면의 "bypass" 선택). 예외는 이 ruleset에만 걸려 `guard`와 `test`는 팀장도 통과해야 한다. `gh api repos/<owner>/<repo>/codeowners/errors`가 빈 목록인지 본다(없는 아이디, 쓰기 권한이 없는 사람이 나온다).
+   - 팀장(정했으면 승인 담당자도)의 승인: `install.py ruleset-approvers`의 JSON으로 ruleset을 하나 더 만든다. CODEOWNERS에 적힌 사람 중 한 명이 승인해야 merge된다. 누구도 자기 PR을 승인할 수 없으므로, 팀장의 PR은 승인 담당자가 승인하거나 팀장이 관리자의 예외로 merge한다(PR 화면의 "bypass" 선택). 예외는 이 ruleset에만 걸려 `guard`와 `test`는 팀장도 통과해야 한다. `gh api repos/<owner>/<repo>/codeowners/errors`가 빈 목록인지 본다(없는 아이디, 쓰기 권한이 없는 사람이 나온다).
    - 복구 지점 보호 ruleset: `install.py ruleset-backup`의 JSON으로 같은 명령을 한 번 더 실행한다. `backup.yml`이 main의 정상 push마다 옮기는 `backup/main`의 삭제와 force push를 막는다. main이 force push로 덮이면 이 branch가 덮이기 전의 main이다.
    - main의 release branch를 팀장만 만들게 하는 ruleset: `install.py ruleset-release`의 JSON으로 만든다. `guard`는 누가 push했는지 모르기 때문에 GitHub이 막는다.
    - 팀장의 branch(`project`, `update-git-workflow`, `restore_*`)를 팀장만 만들고 push하고 지우게 하는 ruleset: `install.py ruleset-lead`의 JSON으로 만든다. 모듈 표와 담당, 검사 파일, 복구는 저장소 관리 일이기 때문이다. 개인 계정 저장소는 예외를 사람이 아니라 역할(관리자)로만 줄 수 있다. 모듈 branch는 사람으로 막지 않는다. 다른 모듈 branch를 건드리지 않는 것은 팀의 약속이다.

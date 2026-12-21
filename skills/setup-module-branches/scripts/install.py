@@ -10,7 +10,7 @@ USAGE = """사용:
   python3 install.py lead <저장소> <설계 파일.json> [--with-pr] [--lead=@아이디] [--dry-run]
   python3 install.py --update <저장소> [--dry-run]
   python3 install.py tree <설계 파일.json> [--with-pr]
-  python3 install.py ruleset [--with-pr] [--with-commit-names] [--approvals=N]
+  python3 install.py ruleset [--with-pr] [--with-commit-names]
   python3 install.py ruleset-approvers
   python3 install.py ruleset-backup
   python3 install.py ruleset-release
@@ -224,7 +224,7 @@ def update_modules(repo, argv):
     install(repo, read_table(table.read_text()) if table.exists() else None, with_pr, argv, True)
 
 
-def ruleset(with_pr, approvals, with_commit_names=False):
+def ruleset(with_pr, with_commit_names=False):
     checks = ["guard", "test"] + (["report"] if with_pr else []) + (["commit-names"] if with_commit_names else [])
     return json.dumps({
         "name": "main 보호",
@@ -236,7 +236,7 @@ def ruleset(with_pr, approvals, with_commit_names=False):
             {"type": "deletion"},
             {"type": "non_fast_forward"},
             {"type": "pull_request", "parameters": {
-                "required_approving_review_count": approvals, "dismiss_stale_reviews_on_push": True,
+                "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": True,
                 "require_code_owner_review": False, "require_last_push_approval": False,
                 "required_review_thread_resolution": False,
                 "allowed_merge_methods": ["merge"]}},   # squash나 rebase로 합치면 계속 쓰는 모듈 branch가 다음 merge에서 충돌한다
@@ -251,7 +251,7 @@ def codeowners(people):
     if bad := [x for x in people if not re.fullmatch(r"@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9_.-]+)?", x)]:
         die(f"GitHub 아이디는 @아이디나 @조직/팀으로 적습니다: {bad}")
     # 뒤의 줄이 앞의 줄보다 우선한다. 모듈 표와 담당(project/)은 권한을 주는 일이라 팀장만 승인한다
-    return ("# 모든 PR을 승인할 사람: 팀장과 승인 담당자(테스트 담당자 등). 이 중 한 명이 승인하면 된다\n* " + " ".join(people) +
+    return ("# 모든 PR을 승인할 사람: 팀장, 정했으면 승인 담당자(테스트 담당자 등)도. 이 중 한 명이 승인하면 된다\n* " + " ".join(people) +
             "\n# 모듈 표, 담당, 공통 파일 목록: 팀장만 승인한다\n/project/ " + people[0])
 
 
@@ -328,9 +328,8 @@ def main():
     argv = sys.argv[1:]
     with_pr = "--with-pr" in argv
     args = [a for a in argv if not a.startswith("--")]
-    approvals = next((int(a.split("=", 1)[1]) for a in argv if a.startswith("--approvals=")), 0)
     if args[:1] == ["ruleset"] and len(args) == 1:
-        return print(ruleset(with_pr, approvals, "--with-commit-names" in argv))
+        return print(ruleset(with_pr, "--with-commit-names" in argv))
     if args[:1] == ["codeowners"] and len(args) > 1:
         return print(codeowners(args[1:]))
     if args[:1] == ["ruleset-approvers"] and len(args) == 1:

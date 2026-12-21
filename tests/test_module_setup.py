@@ -283,6 +283,18 @@ def test_only_the_lead_approves_the_project_folder(tmp_path):
     assert lines[-1] == "/project/ @lead"   # 뒤의 줄이 우선한다
 
 
+def test_the_lead_alone_approves_without_an_approver(tmp_path):
+    lines = run(tmp_path, sys.executable, str(INSTALL), "codeowners", "@lead").stdout.splitlines()
+    assert "* @lead" in lines
+    assert lines[-1] == "/project/ @lead"
+
+
+def test_main_ruleset_has_no_approval_count_option(tmp_path):
+    rules = json.loads(run(tmp_path, sys.executable, str(INSTALL), "ruleset", "--approvals=1").stdout)
+    pr = next(r for r in rules["rules"] if r["type"] == "pull_request")
+    assert pr["parameters"]["required_approving_review_count"] == 0   # 승인은 ruleset-approvers가 CODEOWNERS로 받는다
+
+
 def test_only_the_admin_pushes_lead_branches(tmp_path):
     rules = json.loads(run(tmp_path, sys.executable, str(INSTALL), "ruleset-lead").stdout)
     assert rules["conditions"]["ref_name"]["include"] == ["refs/heads/project", "refs/heads/update-git-workflow", "refs/heads/restore_*"]
