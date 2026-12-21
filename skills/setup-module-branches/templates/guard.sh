@@ -12,6 +12,8 @@ LIST=project/common_files                                 # 공통 파일 목록
 LISTDIR=""                                                # main의 목록을 .gitignore로 둔 빈 저장소. 형식의 해석은 git에 맡긴다
 trap '[ -z "$LISTDIR" ] || rm -rf "$LISTDIR"' EXIT
 HEAD_ROW="| 모듈 | 담당 | test |"
+AUTHOR=${PR_AUTHOR:-}                                     # PR을 올린 사람(CI만 준다). hook에서는 비어 있어 만든 사람을 보지 않는다
+OWNER=${GITHUB_REPOSITORY_OWNER:-}                        # 팀장 = 저장소 소유자
 
 modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표(폴더는 이름의 _를 /로 바꾼 것), 표가 없으면 맨 위 폴더
   table=$(git show "$1:project/modules.md" 2>/dev/null | awk -v head="$HEAD_ROW" '
@@ -42,6 +44,19 @@ listgit() {  # hook 안에서는 GIT_DIR이 이 저장소를 가리키므로 지
 common() {  # $1=파일. main의 공통 파일 목록에 맞는가. 목록이 없으면 모듈 밖의 파일은 모두 공통 파일이다
   [ -n "$LISTDIR" ] || return 0
   listgit check-ignore -q --no-index -- "$1"
+}
+
+manager() {  # $1=main. PR을 올린 사람이 팀장이거나 CODEOWNERS의 * 줄에 적힌 승인 담당자인가
+  [ "${AUTHOR,,}" != "${OWNER,,}" ] || return 0
+  git show "$1:.github/CODEOWNERS" 2>/dev/null |
+    awk -v me="@${AUTHOR,,}" '$1 == "*" { for (i = 2; i <= NF; i++) if (tolower($i) == me) f = 1 } END { exit !f }'
+}
+
+creator() {  # $1=main $2=파일. 지금의 그 파일을 main에 넣은 PR을 올린 사람. PR 없이 들어갔으면(설치 등) 팀장
+  c=$(git log -1 --diff-filter=A --format=%H "$1" -- "$2")
+  who=$(gh api "repos/$GITHUB_REPOSITORY/commits/$c/pulls" --jq '.[0].user.login // ""') ||
+    stop "$2를 만든 사람을 GitHub에서 확인하지 못했습니다"
+  echo "${who:-$OWNER}"
 }
 
 named() { awk -F'\t' -v n="$1" '$1 == n { f = 1 } END { exit !f }' <<< "$2"; }   # $1=이름 $2=모듈 목록. 그 이름의 모듈이 있나
@@ -128,7 +143,12 @@ $bad"
     if checked "$f"; then bad+="$f (검사 파일)"$'\n'; continue; fi
     o=$(owner "$f" "$mods"$'\n'"$new")
     if [ -z "$o" ]; then   # 모듈 밖. project branch는 목록 밖의 파일도 더한다(목록에 함께 적는다)
-      [ "$folder" = "$PROJECT" ] || common "$f" || bad+="$f (공통 파일 목록 밖)"$'\n'
+      [ "$folder" != "$PROJECT" ] || continue
+      if ! common "$f"; then bad+="$f (공통 파일 목록 밖)"$'\n'; continue; fi
+      if [ -n "$AUTHOR" ] && git cat-file -e "$1:$f" 2>/dev/null && ! manager "$1"; then   # 남이 만든 공통 파일은 팀장과 승인 담당자만 고친다
+        who=$(creator "$1" "$f")
+        [ "${who,,}" = "${AUTHOR,,}" ] || bad+="$f (만든 사람 @$who)"$'\n'
+      fi
       continue
     fi
     [ "$o" = "$folder" ] || named "$o" "$new" || bad+="$f ($o)"$'\n'

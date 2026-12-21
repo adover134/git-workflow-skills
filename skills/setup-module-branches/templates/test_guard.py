@@ -444,6 +444,82 @@ def test_list_in_hook_ignores_my_other_ignore_files(listed, tmp_path_factory):
     assert git(listed, "rev-parse", "--is-bare-repository").stdout.strip() == "false"
 
 
+# --- 공통 파일을 만든 사람(PR을 올린 사람) ---
+
+FAKE_GH = """#!/bin/sh
+# 가짜 gh: gh api repos/<저장소>/commits/<sha>/pulls에 그 commit을 넣은 PR을 올린 사람을 낸다
+[ -z "$GH_FAIL" ] || exit 1
+sha=$(echo "$2" | sed 's#.*/commits/##; s#/pulls##')
+awk -v s="$sha" '$1 == s { print $2 }' "$PULLS"
+"""
+
+
+@pytest.fixture
+def made(listed, tmp_path_factory):
+    """docs/a.md는 @alice의 PR로, README.md는 PR 없이(설치) main에 들어간 저장소를 만든다."""
+    (listed / "docs").mkdir()
+    (listed / "docs/a.md").write_text("a\n")
+    (listed / "docs/index.md").write_text("목차\n")   # docs/a.md를 지워도 폴더가 남게 한다
+    (listed / ".github").mkdir()
+    (listed / ".github/CODEOWNERS").write_text("* @lead @QA\n/project/ @lead\n")
+    commit_all(listed, "alice의 문서")
+    tools = tmp_path_factory.mktemp("bin")
+    (tools / "gh").write_text(FAKE_GH)
+    (tools / "gh").chmod(0o755)
+    (tools / "pulls").write_text(git(listed, "rev-parse", "HEAD").stdout.strip() + " alice\n")
+    return listed, tools
+
+
+def guard_by(made, name, author, **extra):
+    """PR을 올린 사람을 주고 GitHub과 같은 방식으로 실행한다."""
+    repo, tools = made
+    env = {**ENV, "PATH": f"{tools}:{ENV['PATH']}", "PULLS": str(tools / "pulls"), "PR_AUTHOR": author,
+           "GITHUB_REPOSITORY": "o/r", "GITHUB_REPOSITORY_OWNER": "lead", **extra}
+    return subprocess.run(["bash", str(GUARD), "main", "HEAD", name], cwd=repo, env=env, capture_output=True, text=True)
+
+
+def edit_by(made, author, rel, **extra):
+    repo, _ = made
+    branch(repo, "A")
+    if rel.startswith("-"):
+        (repo / rel[1:]).unlink()
+    else:
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text("바꿈\n")
+    commit_all(repo, "변경")
+    return guard_by(made, "A", author, **extra)
+
+
+@pytest.mark.parametrize("author, rel", [
+    ("alice", "docs/a.md"),      # 만든 사람
+    ("Alice", "docs/a.md"),      # 아이디의 대소문자는 가리지 않는다
+    ("lead", "docs/a.md"),       # 팀장(저장소 소유자)
+    ("qa", "docs/a.md"),         # CODEOWNERS의 * 줄에 적힌 승인 담당자
+    ("bob", "docs/b.md"),        # 새 파일은 올린 사람이 만든 것이다
+])
+def test_common_file_by_its_maker_or_manager_passes(made, author, rel):
+    result = edit_by(made, author, rel)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("rel, maker", [("docs/a.md", "alice"), ("-docs/a.md", "alice"), ("README.md", "lead")])
+def test_common_file_made_by_others_is_blocked(made, rel, maker):
+    result = edit_by(made, "bob", rel)
+    assert result.returncode == 1
+    assert f"{rel.lstrip('-')} (만든 사람 @{maker})" in result.stderr
+
+
+def test_maker_is_not_checked_without_a_pr_author(made):
+    result = edit_by(made, "", "docs/a.md")
+    assert result.returncode == 0, result.stderr
+
+
+def test_unknown_maker_stops(made):
+    result = edit_by(made, "bob", "docs/a.md", GH_FAIL="1")
+    assert result.returncode == 1
+    assert "확인하지 못했습니다" in result.stderr
+
+
 # --- 하위 모듈(project/modules.md의 모듈 표에 적은 폴더) ---
 
 TABLE = "| 모듈 | 담당 | test |"

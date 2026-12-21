@@ -12,6 +12,7 @@
 | 모듈 표에서 모듈이 빠지는가 | 표의 줄을 지우면 그 모듈의 파일이 상위 모듈이나 공통 파일이 되어 담당의 권한이 사라진다. `restore_main`에서만 받는다 |
 | 파일을 20개 넘게 지우는가 | 폴더를 남겨 둔 채 안의 파일을 대량으로 지우는 실수 |
 | branch 이름이 모듈 이름이고 그 모듈이 main에 있는가 | 이름으로 담당 모듈을 정하므로, 이름이 틀리면 범위 검사를 할 수 없다. 모듈 추가 PR 없이 새 모듈을 만들면 `test.yml`, `CLAUDE.md`, 모듈 표에서 빠진다 |
+| 남이 만든 공통 파일을 바꾸는가 | 공통 파일은 만든 팀원이 관리한다. 팀장(저장소 소유자)과 승인 담당자(`CODEOWNERS`의 `*` 줄)는 모두 고친다. 만든 사람은 지금의 그 파일을 main에 넣은 PR을 올린 사람이고, PR 없이 들어간 파일은 팀장이 만든 것이다(CI에서만) |
 | 공통 파일 목록 밖의 파일을 바꾸는가 | 맨 위에 아무 파일이나 만들거나 모듈 파일을 모듈 밖에 잘못 두는 변경. 모듈 branch는 자기 모듈과 목록에 맞는 파일만 바꾼다 |
 | 남의 모듈 파일이나 검사 파일을 바꾸는가 | 남의 모듈(상위 모듈 안의 하위 모듈 포함)이나 검사 파일(`guard.sh`, `review.py`, `.github/`, `.githooks/`, `.claude/`)을 몰래 바꾸는 변경 |
 | `restore_<모듈>`이 그 모듈 밖을 바꾸는가 | 모듈 하나를 되돌린다며 다른 모듈을 함께 바꾸는 변경. 여러 모듈은 `restore_main`으로 한다 |
@@ -84,6 +85,8 @@ LIST=project/common_files                                 # 공통 파일 목록
 LISTDIR=""                                                # main의 목록을 .gitignore로 둔 빈 저장소. 형식의 해석은 git에 맡긴다
 trap '[ -z "$LISTDIR" ] || rm -rf "$LISTDIR"' EXIT
 HEAD_ROW="| 모듈 | 담당 | test |"
+AUTHOR=${PR_AUTHOR:-}                                     # PR을 올린 사람(CI만 준다). hook에서는 비어 있어 만든 사람을 보지 않는다
+OWNER=${GITHUB_REPOSITORY_OWNER:-}                        # 팀장 = 저장소 소유자
 
 modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표(폴더는 이름의 _를 /로 바꾼 것), 표가 없으면 맨 위 폴더
   table=$(git show "$1:project/modules.md" 2>/dev/null | awk -v head="$HEAD_ROW" '
@@ -116,6 +119,19 @@ common() {  # $1=파일. main의 공통 파일 목록에 맞는가. 목록이 �
   listgit check-ignore -q --no-index -- "$1"
 }
 
+manager() {  # $1=main. PR을 올린 사람이 팀장이거나 CODEOWNERS의 * 줄에 적힌 승인 담당자인가
+  [ "${AUTHOR,,}" != "${OWNER,,}" ] || return 0
+  git show "$1:.github/CODEOWNERS" 2>/dev/null |
+    awk -v me="@${AUTHOR,,}" '$1 == "*" { for (i = 2; i <= NF; i++) if (tolower($i) == me) f = 1 } END { exit !f }'
+}
+
+creator() {  # $1=main $2=파일. 지금의 그 파일을 main에 넣은 PR을 올린 사람. PR 없이 들어갔으면(설치 등) 팀장
+  c=$(git log -1 --diff-filter=A --format=%H "$1" -- "$2")
+  who=$(gh api "repos/$GITHUB_REPOSITORY/commits/$c/pulls" --jq '.[0].user.login // ""') ||
+    stop "$2를 만든 사람을 GitHub에서 확인하지 못했습니다"
+  echo "${who:-$OWNER}"
+}
+
 named() { awk -F'\t' -v n="$1" '$1 == n { f = 1 } END { exit !f }' <<< "$2"; }   # $1=이름 $2=모듈 목록. 그 이름의 모듈이 있나
 
 owner() {  # $1=파일 $2=모듈 목록. 그 파일을 가진 가장 깊은 모듈의 이름(없으면 빈 값)
@@ -140,6 +156,7 @@ owner() {  # $1=파일 $2=모듈 목록. 그 파일을 가진 가장 깊은 모�
 | `named` | 이름이 목록에 있는지 줄 전체로 비교한다(`A`가 `AB`에 맞지 않게). `grep -q`를 파이프 뒤에 두면 먼저 끝난 grep 때문에 앞 명령이 SIGPIPE로 실패할 수 있어 awk 하나로 쓴다 |
 | `owner` | 파일 경로가 `폴더/`로 시작하는 모듈 중 폴더가 가장 긴 것이 담당이다. `web/src/pages/page1/a.tsx`는 `web`과 `page1`에 모두 맞고, 더 긴 page1이 담당이다. `"$p"/*`의 따옴표는 폴더 이름의 `*`, `?`를 글자 그대로 비교하게 한다 |
 | `COMMON`의 앞뒤 빈칸 | `tests`가 `tests2`의 일부로 잡히지 않게 한다 |
+| `AUTHOR`, `OWNER`, `manager`, `creator` | CI가 준 PR을 올린 사람이 팀장이나 승인 담당자인지 보고, 아니면 바뀐 공통 파일마다 그 파일을 마지막으로 더한 commit의 PR을 `gh api`로 찾아 올린 사람과 비교한다. 아이디의 대소문자는 가리지 않는다. hook에는 PR을 올린 사람이 없어 보지 않는다. API가 실패하면 통과시키지 않고 멈춘다 |
 | `LIST`, `LISTDIR`, `common` | 공통 파일 목록을 빈 임시 저장소의 `.gitignore`로 두고 `git check-ignore --no-index`로 맞는지 본다. 형식의 해석(`*`, `**`, `!`, 맨 앞의 `/`)을 git에 맡겨 `.gitignore`와 똑같이 동작한다. 그래서 `docs/`가 맞은 뒤에는 `!docs/a.md`로 다시 빼지 못한다. 목록은 main의 것을 한 번만 읽고, 끝나면 `trap`이 지운다 |
 | `listgit` | `GIT_DIR` 등을 지우고 `core.excludesFile=/dev/null`로 실행한다. `git --git-dir=… push`처럼 `GIT_DIR`이 있으면 이 저장소의 `.git/info/exclude`가, 그렇지 않아도 각자의 전역 ignore 파일이 목록에 섞이기 때문이다 |
 | `CHECKS`, `checked` | 검사 파일 목록이다. `/`로 끝나면 그 폴더 안의 모든 파일, 아니면 그 파일 하나다. `.github/`를 접두어로 비교하므로 `.github2/`는 걸리지 않는다 |
@@ -243,7 +260,12 @@ $bad"
     if checked "$f"; then bad+="$f (검사 파일)"$'\n'; continue; fi
     o=$(owner "$f" "$mods"$'\n'"$new")
     if [ -z "$o" ]; then   # 모듈 밖. project branch는 목록 밖의 파일도 더한다(목록에 함께 적는다)
-      [ "$folder" = "$PROJECT" ] || common "$f" || bad+="$f (공통 파일 목록 밖)"$'\n'
+      [ "$folder" != "$PROJECT" ] || continue
+      if ! common "$f"; then bad+="$f (공통 파일 목록 밖)"$'\n'; continue; fi
+      if [ -n "$AUTHOR" ] && git cat-file -e "$1:$f" 2>/dev/null && ! manager "$1"; then   # 남이 만든 공통 파일은 팀장과 승인 담당자만 고친다
+        who=$(creator "$1" "$f")
+        [ "${who,,}" = "${AUTHOR,,}" ] || bad+="$f (만든 사람 @$who)"$'\n'
+      fi
       continue
     fi
     [ "$o" = "$folder" ] || named "$o" "$new" || bad+="$f ($o)"$'\n'
@@ -312,6 +334,9 @@ done
 | `A` branch가 공통 파일(README, `tests/`, `docs/`)을 함께 바꿈 | 통과 |
 | 목록이 있을 때 `A` branch가 목록에 맞는 파일(`README.md`, `docs/a/b.md`, `tests/test_a.py`, `.gitignore`, `*.md`의 `notes.md`)을 바꿈 | 통과 |
 | 목록이 있을 때 `A` branch가 목록 밖의 파일(`pyproject.toml`, `scripts/run.sh`, `a.py`, `sub/tests/t.py`, `!`로 뺀 `CHANGELOG.md`)을 바꿈 | 막음, `(공통 파일 목록 밖)` 표시 |
+| 만든 사람(`alice`, 대소문자 무관), 팀장(`lead`), 승인 담당자(`qa`)가 공통 파일을 바꿈 / 누구든 새 공통 파일을 더함 | 통과 |
+| 남(`bob`)이 다른 사람의 공통 파일을 바꾸거나 지움, PR 없이 들어간 `README.md`를 바꿈 | 막음, `(만든 사람 @alice)`, `(만든 사람 @lead)` 표시 |
+| PR을 올린 사람이 없음(hook) / 만든 사람을 GitHub에서 찾지 못함 | 통과 / 막음 |
 | `*.md`가 맞는 `B/README.md`를 `A` branch가 바꿈 | 막음, `(B)` 표시(모듈이 목록보다 먼저) |
 | `project` branch가 목록 밖의 파일과 목록의 한 줄을 더함 | 통과 |
 | 모듈 branch가 자기 PR에서 목록을 넓힘 | 막음(목록은 main의 것을 읽고, 목록 파일은 `project`의 파일) |
@@ -406,11 +431,11 @@ python -m pytest tests/test_guard.py -q                                         
 cp /tmp/guard.bak guard.sh
 ```
 
-2026-12-21 확인(로컬): 95개 모두 통과. 검사를 하나씩 끄면 다음 수만큼 실패했다.
+2026-12-21 확인(로컬): 105개 모두 통과. 검사를 하나씩 끄면 다음 수만큼 실패했다.
 
 | 끈 검사 | 실패한 시험 | 무엇을 놓치나 |
 |---|---:|---|
-| 모듈 밖 검사 | 29 | 다른 모듈·상위 모듈·하위 모듈 변경, 검사 파일과 모듈 표 변경, 다른 모듈을 바꾼 release branch |
+| 모듈 밖 검사 | 32 | 다른 모듈·상위 모듈·하위 모듈 변경, 검사 파일과 모듈 표 변경, 다른 모듈을 바꾼 release branch |
 | 검사 파일 | 8 | 모듈 branch와 `project` branch의 검사 파일 변경 |
 | `restore_<모듈>`의 범위 | 2 | 다른 모듈을 함께 되돌림, 하위 모듈 복구가 상위 모듈을 바꿈 |
 | `update-git-workflow`의 모듈 검사 | 2 | 업데이트 PR의 모듈 변경, 모듈 표 변경 |
@@ -420,6 +445,7 @@ cp /tmp/guard.bak guard.sh
 | release branch 고정 | 2 | 만든 release branch에 다시 push, 삭제 |
 | 갈라진 시점과 비교(최신 main과 비교하게 바꿈) | 4 | 남이 merge한 것을 내 변경으로 셈 |
 | 모듈 branch의 공통 파일 목록 검사 | 7 | 목록 밖의 파일 변경 |
+| 만든 사람 비교 / 팀장 예외 / 승인 담당자 예외 / API 실패 시 멈춤 | 3, 4, 1, 1 | 남의 공통 파일 변경, 팀장과 승인 담당자의 변경이 막힘, 확인 못 한 채 통과 |
 | `update-git-workflow`의 목록 검사 | 1 | 업데이트 PR의 목록 밖 파일 |
 | `project` branch의 목록 밖 허용 | 1 | 새 공통 파일 더하기가 막힘 |
 | `listgit`의 `env -u`, `core.excludesFile` | 1, 1 | 이 저장소와 각자의 ignore 파일이 목록에 섞임 |
@@ -427,7 +453,7 @@ cp /tmp/guard.bak guard.sh
 ## 13-6. 한계
 
 - **맨 위 폴더와 모듈 폴더만 소멸을 본다.** 모듈이 아닌 `A/sub/`가 통째로 사라지는 것은 삭제 개수(20개)로만 잡는다.
-- **공통 파일 안에서는 범위 검사가 없다.** 어느 모듈 branch든 목록의 공통 파일을 바꿀 수 있고, 공통 변경은 사람이 본다. `project` branch는 모듈의 줄을 지우거나 폴더를 바꾸는 것은 막히지만, 담당 칸이나 부르는 모듈 칸을 바꾸는 것은 막히지 않는다. 표를 바꾸는 PR은 사람이 확인한다. AI 리뷰([12-3](12_설치가_하는_일.md))의 변경 보고서가 `.github/`, `guard.sh`, `review.py` 등을 "민감한 파일"로 표시한다.
+- **공통 파일은 만든 사람만 본다.** 같은 파일 안의 어느 부분을 바꾸는지는 보지 않는다. 만든 사람은 지금의 파일을 마지막으로 더한 PR이라, 지웠다가 다시 만든 파일은 다시 만든 사람의 것이다. `project` branch는 모듈의 줄을 지우는 것은 막히지만, 담당 칸을 바꾸는 것은 막히지 않는다. 표를 바꾸는 PR은 팀장이 승인한다(`CODEOWNERS`의 `/project/`). AI 리뷰([12-3](12_설치가_하는_일.md))의 변경 보고서가 `.github/`, `guard.sh`, `review.py` 등을 "민감한 파일"로 표시한다.
 - **`guard.yml` 자체는 PR 쪽 파일이 돈다**(`pull_request`). 모듈 branch에서 `.github/`를 고치면 `guard.sh`가 막지만, `update-git-workflow`나 `restore_main` branch에서 고친 `guard.yml`은 그 PR에서 그대로 돈다. `.github/`를 바꾸는 PR은 auto-merge 전에 한 줄씩 본다.
 - **hook은 건너뛸 수 있다**(`--no-verify`, hook 미설치). main 보호 규칙에서 `guard`를 필수 검사로 두어야 강제된다. 무료 private 저장소는 이 강제가 없다([12-1](12_설치가_하는_일.md) ⑦).
 - **각자 통과한 두 PR을 합치면 깨질 수 있다.** 예: `B` PR이 공통 함수의 이름을 바꾸고, 그 전에 만든 `A` PR이 옛 이름을 새로 부른다. guard는 둘 다 통과시키고, `test`도 각 PR을 만든 시점의 main 기준이라 둘 다 통과할 수 있다. merge 뒤 main에서 도는 `test`(`push`)가 이것을 잡지만, 이미 main에 들어간 뒤다. 미리 막으려면 main 보호 규칙의 "Require branches to be up to date before merging"을 켠다. 대신 PR마다 `test`와 `report`(AI 리뷰 포함)를 다시 돌려야 해서, 사람이 많고 PR이 잦으면 대기 시간이 늘어난다.

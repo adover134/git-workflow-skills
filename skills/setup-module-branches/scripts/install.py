@@ -110,7 +110,7 @@ def tree(mods, with_pr):
 def modules_doc(mods):
     return ("# 모듈\n\n" + table_section(mods) +
             "\n\n모듈마다 branch가 하나이고 이름은 모듈 이름과 같다(release는 `<모듈>_release_vA.B.C`). 그 branch는 그 모듈의 폴더만 바꾸고, "
-            "폴더 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 공통 파일(`project/common_files`의 목록에 맞는 파일. 모듈 폴더, `project/`, 검사 파일은 빼고)은 어느 모듈 branch에서나 바꾸고, 목록 밖의 파일은 바꾸지 않는다. 모듈 추가, 담당 정하기, 공통 파일 목록은 `project` branch로 한다. "
+            "폴더 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 공통 파일(`project/common_files`의 목록에 맞는 파일. 모듈 폴더, `project/`, 검사 파일은 빼고)은 어느 모듈 branch에서나 바꾸고, 목록 밖의 파일은 바꾸지 않는다. 팀원은 자기가 만든 공통 파일만 고치고, 팀장과 승인 담당자는 모든 공통 파일을 고친다. 모듈 추가, 담당 정하기, 공통 파일 목록은 `project` branch로 한다. "
             "test는 그 모듈의 폴더에서 실행한다.\n")
 
 
