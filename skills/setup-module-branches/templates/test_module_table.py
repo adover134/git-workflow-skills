@@ -25,7 +25,7 @@ def readme(*rows, before="# 시험\n\n## 모듈\n\n", after="\n\n다음 절\n"):
 
 
 CASES = {
-    "표 없음": "# 시험\n\n모듈 표가 없다\n",
+    "모듈 표 없음": "# 시험\n\n모듈 표가 없다\n",
     "하위 모듈": readme(row("web"), row("web_src_pages_page1"), row("B")),
     "CRLF": readme(row("web"), row("web_src_pages_page1")).replace("\n", "\r\n"),
     "머리글만 있고 줄 없음": readme(),
@@ -36,8 +36,8 @@ CASES = {
     "이름 안의 빈칸": readme(row("my mod")),
     "칸 앞뒤 빈칸이 많음": readme("|   `web`   |   담당   |   `true`   |"),
     "담당이 빔": readme("| `web` |  | `true` |"),
-    "표 뒤에 다른 표": readme(row("web"), after="\n\n| 다른 | 표 | 칸 |\n|---|---|---|\n| `z` | a | b |\n"),
-    "표 바로 뒤 빈 줄 없이 글": readme(row("web"), after="\n표 설명\n"),
+    "모듈 표 뒤에 다른 표": readme(row("web"), after="\n\n| 다른 | 표 | 칸 |\n|---|---|---|\n| `z` | a | b |\n"),
+    "모듈 표 바로 뒤 빈 줄 없이 글": readme(row("web"), after="\n표 설명\n"),
     "끝에 | 없는 줄": readme(row("web")[:-2], row("B")),
     "줄 앞에 빈칸": readme("  " + row("web")),
 }
@@ -67,7 +67,7 @@ def commit(repo, files):
     for rel, text in files.items():
         (repo / rel).write_bytes(text.encode())
     subprocess.run(["git", "add", "-A"], cwd=repo, env=ENV, check=True)
-    subprocess.run(["git", "commit", "-qm", "표"], cwd=repo, env=ENV, check=True)
+    subprocess.run(["git", "commit", "-qm", "모듈 표"], cwd=repo, env=ENV, check=True)
 
 
 @pytest.mark.parametrize("name", CASES)

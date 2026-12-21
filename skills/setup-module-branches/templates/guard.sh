@@ -15,7 +15,7 @@ HEAD_ROW="| 모듈 | 담당 | test |"
 AUTHOR=${PR_AUTHOR:-}                                     # PR을 올린 사람(CI만 준다). hook에서는 비어 있어 만든 사람을 보지 않는다
 OWNER=${GITHUB_REPOSITORY_OWNER:-}                        # 팀장 = 저장소 소유자
 
-modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표(폴더는 이름의 _를 /로 바꾼 것), 표가 없으면 맨 위 폴더
+modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표(폴더는 이름의 _를 /로 바꾼 것), 모듈 표가 없으면 맨 위 폴더
   table=$(git show "$1:project/modules.md" 2>/dev/null | awk -v head="$HEAD_ROW" '
     { sub(/\r$/, "") }
     $0 == head { on = 1; getline; next }
@@ -96,14 +96,14 @@ check() {  # $1=main  $2=commit  $3=branch 이름
   folder=$3                            # core -> core, core_release_v1.0.0 -> core
   if [[ $3 =~ ^(.+)_release_v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then folder=${BASH_REMATCH[1]}; fi
 
-  removed=""                           # project branch가 지우는 모듈의 폴더: 이 branch의 표에서 빠지고 폴더도 통째로 사라진다
-  if [ "$folder" = "$PROJECT" ] && tabled "$base"; then   # 표가 없으면 맨 위 폴더를 지우는 것이 모듈 삭제인지 알 수 없다
+  removed=""                           # project branch가 지우는 모듈의 폴더: 이 branch의 모듈 표에서 빠지고 폴더도 통째로 사라진다
+  if [ "$folder" = "$PROJECT" ] && tabled "$base"; then   # 모듈 표가 없으면 맨 위 폴더를 지우는 것이 모듈 삭제인지 알 수 없다
     while IFS=$'\t' read -r n p; do
       [ -n "$p" ] || continue
       if git cat-file -e "$2:$p" 2>/dev/null; then stop "모듈 표에서 $n을 지우면 그 폴더($p/)도 함께 지웁니다"; fi
       removed+="$p"$'\n'
-    done <<< "$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))"   # merge base의 표에 있고 이 branch의 표에 없는 모듈
-    while IFS=$'\t' read -r n p; do      # 표에 남은 하위 모듈의 폴더가 함께 사라지면 그 담당의 권한이 사라진다
+    done <<< "$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))"   # merge base의 모듈 표에 있고 이 branch의 모듈 표에 없는 모듈
+    while IFS=$'\t' read -r n p; do      # 모듈 표에 남은 하위 모듈의 폴더가 함께 사라지면 그 담당의 권한이 사라진다
       if [ -n "$p" ] && removing "$p"; then stop "지우는 모듈 안의 하위 모듈 $n($p/)도 모듈 표에서 함께 지웁니다"; fi
     done <<< "$(modules "$2")"
   fi
@@ -152,7 +152,7 @@ $bad"
   fi
   named "$folder" "$mods" ||
     stop "main에 $folder 모듈이 없습니다. branch 이름은 $NAMES. 새 모듈은 $PROJECT branch에서 더합니다"
-  new=""                                   # project branch가 더하는 모듈: 이 branch의 표에 새로 있고, main에 없는 폴더
+  new=""                                   # project branch가 더하는 모듈: 이 branch의 모듈 표에 새로 있고, main에 없는 폴더
   if [ "$folder" = "$PROJECT" ]; then
     while IFS=$'\t' read -r n p; do
       [ -n "$p" ] || continue

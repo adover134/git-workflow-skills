@@ -526,7 +526,7 @@ TABLE = "| 모듈 | 담당 | test |"
 
 
 def table(rows):
-    """(이름, 폴더) 목록으로 모듈 표를 만든다. 폴더는 이름에서 구하므로 표에 적지 않는다."""
+    """(이름, 폴더) 목록으로 모듈 표를 만든다. 폴더는 이름에서 구하므로 모듈 표에 적지 않는다."""
     body = "\n".join(f"| `{n}` | | `true` |" for n, _ in rows)
     return f"# 시험\n\n## 모듈\n\n{TABLE}\n|---|---|---|\n{body}\n\n다음 절\n"
 
@@ -684,7 +684,7 @@ def test_removing_module_row_is_blocked(nested):
 
 
 def remove_rows(repo, names, folders):
-    """project branch에서 표의 줄과 폴더를 지운다."""
+    """project branch에서 모듈 표의 줄과 폴더를 지운다."""
     branch(repo, "project")
     for d in folders:
         shutil.rmtree(repo / d)

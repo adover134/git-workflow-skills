@@ -89,7 +89,7 @@ def problems(mods):
             out.append(f"{n}의 폴더 {p!r}: 폴더 이름은 영문, 숫자, . -만 쓰고(_는 하위 폴더를 나타낸다) 공통 폴더나 점으로 시작하는 폴더 안이 아니어야 한다")
         cells = [m["name"], m["path"], m["role"], m["owner"], m["test"], *m["depends"]]
         if any(c in x for x in cells for c in "|`\n\r"):
-            out.append(f"{n}: 표에 적는 값에는 | ` 줄바꿈을 쓸 수 없다(모듈 표가 깨진다). 여러 명령은 && 로 잇는다")
+            out.append(f"{n}: 모듈 표에 적는 값에는 | ` 줄바꿈을 쓸 수 없다(모듈 표가 깨진다). 여러 명령은 && 로 잇는다")
         unknown = [d for d in m["depends"] if d not in names or d == n]
         if unknown:
             out.append(f"{n}이 부르는 모듈 중 없는 것: {unknown}")
@@ -120,7 +120,7 @@ def table_section(mods):
 
 
 def read_table(readme):
-    """모듈 표를 읽는다. 읽을 표가 없으면 None을 반환한다."""
+    """모듈 표를 읽는다. 읽을 모듈 표가 없으면 None을 반환한다."""
     lines = (readme or "").splitlines()
     if TABLE_HEAD not in lines:
         return None
@@ -136,7 +136,7 @@ def read_table(readme):
 
 
 def modules_of(readme, top_dirs):
-    """모듈 목록을 반환한다. 표가 없으면 맨 위 폴더 하나를 모듈 하나로 본다."""
+    """모듈 목록을 반환한다. 모듈 표가 없으면 맨 위 폴더 하나를 모듈 하나로 본다."""
     table = read_table(readme)
     if table is not None:
         return table
@@ -144,7 +144,7 @@ def modules_of(readme, top_dirs):
 
 
 def add_readme_row(readme, row):
-    """모듈 표 끝에 한 줄을 더한다. 표가 없으면 None을 반환한다."""
+    """모듈 표 끝에 한 줄을 더한다. 모듈 표가 없으면 None을 반환한다."""
     lines = readme.splitlines()
     if TABLE_HEAD not in lines:
         return None
