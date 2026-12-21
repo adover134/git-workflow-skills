@@ -20,5 +20,7 @@ jobs:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          # 첫 설치 PR(update-git-workflow)에는 아직 main에 guard.sh가 없다. 이때 main은 시작 commit뿐이다
+          if [ ! -f guard.sh ]; then echo "main에 guard.sh가 없어 첫 설치로 봅니다"; exit 0; fi
           git fetch -q origin "refs/pull/$PR/head"
           bash guard.sh HEAD FETCH_HEAD "$BRANCH"

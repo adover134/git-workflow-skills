@@ -37,6 +37,7 @@ argument-hint: "[모듈,...]"
 
 2. **시작 commit** ✋
    README를 담은 commit이 없으면 프로젝트 이름과 한 줄 설명을 묻고 `README.md`를 만든다. test가 만드는 캐시가 다음 단계의 commit에 섞이지 않도록 `.gitignore`에 `__pycache__/`, `.pytest_cache/`를 함께 넣는다. 두 파일을 commit한다(`[문서] 프로젝트 시작`). 이 commit이 `v0.0.0`이 된다. README가 이미 있으면 `.gitignore`만 확인한다.
+   원격이 없으면 GitHub에 저장소를 만들지 묻는다. 무료 계정은 public 저장소여야 GitHub이 main 보호를 강제한다. main을 push한다(`git push -u origin main`). 그다음 `update-git-workflow` branch를 만들어 옮긴다(`git switch -c update-git-workflow`). 3\~5단계는 이 branch에 commit하고, 5단계가 PR로 main에 합친다. plugin의 파일은 업데이트할 때도 이 branch로 바꾼다.
 3. **버전 확정 규칙**: `setup-release`의 절차를 따른다.
    - 작업 branch는 `main`이다(모듈 구조는 main에 PR로 합친다). release prefix는 `release_`다(모듈 저장소의 branch 이름에는 `/`를 쓰지 않는다).
    - 마지막에 그 skill이 쓴 파일만 이름을 지정해 commit한다(`[설정] 버전 확정 규칙 추가`). 폴더째 넣지 않는다. 다음 skill의 확인 단계가 깨끗한 상태에서 시작하게 하기 위해서다.
@@ -46,7 +47,7 @@ argument-hint: "[모듈,...]"
    - 2\~4단계가 맨 위에 만든 파일(`README.md`, `CLAUDE.md`, `tests/`, `.claude/`, `.githooks/`)은 그 skill이 멈추는 "맨 위의 code"가 아니다.
    - 팀장의 모듈 단계에서 `setup.py setup <모듈>`이 push 전 검사와 `.githooks/`의 commit 이름 검사를 `.git/hooks/`로 복사하고, 4단계에서 켠 `core.hooksPath`를 끈다. `core.hooksPath=.githooks`는 sparse checkout이 `.githooks/`를 숨기면 hook을 아무 말 없이 건너뛰기 때문이다. 팀장이 모듈을 맡지 않으면 `core.hooksPath`를 그대로 둔다.
    - README의 clone 안내에는 `git config core.hooksPath .githooks` 대신 `/module-setup`을 적는다.
-   - 원격에 올리는 단계에서 tag `v0.0.0`도 함께 올린다(`git push origin main v0.0.0`). 3단계가 넣은 hook이 실행 전에 묻는다.
+   - 원격에 올리는 단계에서 tag `v0.0.0`도 함께 올린다(`git push -u origin update-git-workflow v0.0.0`). 3단계가 넣은 hook이 실행 전에 묻는다.
    - main 보호를 켠 뒤로는 팀장도 `<모듈>` branch와 PR로 일한다.
 6. **보고**
    - 단계마다 결과를 한 줄씩 보인다: 넣은 규칙, 만든 구조, test 결과, 만든 commit의 이름, 원격 상태.
@@ -70,9 +71,9 @@ argument-hint: "[모듈,...]"
      | 1: `git tag -l 'v*'` | 비어 있으면 tag `v0.0.0` |
      | 1, 2, 3: `CLAUDE.md` | 그 skill의 절(`templates/claude_section.md`)이 없으면 더하기 |
      | 3: `README.md` | 모듈 표가 없으면 더하기. `guard.sh`가 이 표로 모듈을 안다 |
-     | 3: `git ls-remote --heads origin main` | 원격이 없거나 main이 없으면 원격에 올리기. 원격이 GitHub이면 main 보호까지 |
+     | 3: `git ls-tree origin/main guard.sh` | 원격의 main에 없으면 `update-git-workflow`를 올리고 첫 설치 PR을 merge하기. 원격이 GitHub이면 main 보호까지 |
    - 아직 넣지 않은 skill이 있으면 이름과 하는 일을 보이고 넣을지 묻는다. 일부러 넣지 않은 저장소도 있으므로 답을 받기 전에는 넣지 않는다. 넣기로 한 것은 3\~5단계에서 그것에 해당하는 단계로 한다.
    - 인자 `$ARGUMENTS`에 모듈이 있고 `guard.sh`가 이미 있으면, 새 모듈은 `/module-setup add <모듈>`로 더한다고 알린다.
 9. **보고**: 맞춘 skill과 버전(이전 → 지금), 바꾼 파일, 되돌린 파일과 이전 내용을 저장한 폴더, 가져온 내 설정, 새로 넣은 것, 남겨 둔 것, test 결과, commit의 이름을 보인다. `update.md`의 "알릴 것"도 함께 적는다. 바뀐 것이 하나도 없으면 "이미 지금 버전에 맞음"이라고만 알린다.
 
-하지 않는 것: 각 skill이 하지 않는 것. PR merge.
+하지 않는 것: 각 skill이 하지 않는 것. 첫 설치 밖의 PR merge.

@@ -319,3 +319,21 @@ def test_parent_module_test_skips_sub_module(tmp_path):
     r = subprocess.run(command, shell=True, cwd=tmp_path / "web", capture_output=True, text=True)
     assert r.returncode == 0, r.stdout
     assert "1 passed" in r.stdout
+
+
+def guard_step():
+    """guard.yml의 검사 명령을 반환한다."""
+    lines = (PLUGIN / "skills/setup-module-branches/templates/guard.yml").read_text(encoding="utf-8").splitlines()
+    start = lines.index("        run: |") + 1
+    return "\n".join(line[10:] for line in lines[start:])
+
+
+@pytest.mark.parametrize("has_guard", [False, True])
+def test_guard_workflow_skips_only_the_first_install(tmp_path, has_guard):
+    if has_guard:
+        (tmp_path / "guard.sh").write_text("exit 0\n")
+    # GitHub은 run을 bash -e로 실행한다. guard.sh가 있으면 PR을 가져오는 git 명령까지 가서 실패한다(git 저장소가 아님)
+    r = subprocess.run(["bash", "-e", "-c", guard_step()], cwd=tmp_path, capture_output=True, text=True,
+                       env={**os.environ, "PR": "1", "BRANCH": "update-git-workflow", "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)})
+    assert (r.returncode == 0) == (not has_guard)
+    assert ("첫 설치" in r.stdout) == (not has_guard)

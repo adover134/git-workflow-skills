@@ -44,6 +44,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - 저장소 맨 위인지(`git rev-parse --show-toplevel`), git이 2.37 이상인지, `python3`와 `gh`가 있는지 본다.
    - 원격이 GitHub인지(`gh repo view --json nameWithOwner,visibility,isPrivate`) 본다. 🔴 무료 계정의 private 저장소는 main 보호가 강제되지 않는다. 그렇다면 public으로 바꾸거나 Pro 계정에 두는 방법을 알리고, 이어서 할지 묻는다. 원격이 없으면 GitHub에 저장소를 만들지 묻는다.
    - 맨 위에 code 파일이 있으면 멈춘다. 모듈 폴더로 옮기는 일은 이 skill이 하지 않는다. 사용자와 따로 정한다.
+   - 지금 branch가 main이면 `update-git-workflow` branch를 만들어 옮긴다(`git switch -c update-git-workflow`). 원격에 main이 없으면 main을 먼저 push한다. 설치한 것은 이 branch에 commit하고 9단계에서 PR로 main에 합친다.
    - `git status --short`가 비어 있지 않으면 목록을 보이고, 이어서 할지 묻는다.
    - `.claude/hooks/git_guard.py`(`/git-workflow:setup-release`), `.githooks/commit-msg`(`/git-workflow:setup-commit-rules`)가 있는지 알린다. 없어도 진행할 수 있다. `git_guard.py`의 `RELEASE_PREFIX`가 `release_`가 아니면 `setup-release`의 처음 설치하는 명령을 release prefix `release_`로 다시 실행할지 묻는다. `/`가 든 branch는 `guard`가 막는다.
 3. **나머지 정하기** ✋
@@ -76,7 +77,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/scripts/install.py"` (아래에서 `instal
    - 모듈마다 `(cd <폴더> && <test 명령>)`. 기본 test가 아닌 모듈은 그 언어의 뼈대(예: `package.json`)를 담당자가 만들기 전까지 실패할 수 있다. 그렇다면 실패한 모듈을 알리고, 뼈대를 만들지 test 명령을 고칠지 묻는다.
    실패하면 멈추고 보고한다.
 8. **.gitignore 확인**: `git status --short --untracked-files=all`에 캐시나 도구 상태 폴더(예: `.omc/`)가 보이면 `.gitignore`에 더할지 묻는다.
-9. **원격에 올리기** ✋: 바뀐 파일을 이 저장소의 commit 규칙에 따라 commit하고 main에 push한다. main에 직접 올리는 push는 main 보호를 켜기 전, 이 한 번뿐이다. push 전에 비밀값이 없는지 본다. push 뒤 `git ls-tree -r --name-only origin/main`으로 원격에 구조가 그대로 있는지 보인다.
+9. **원격에 올리기** ✋: 바뀐 파일을 이 저장소의 commit 규칙에 따라 `update-git-workflow`에 commit하고 push한다. push 전에 비밀값이 없는지 본다. main으로 가는 PR을 만든다(`gh pr create --base main --head update-git-workflow`). main에 `guard.sh`가 아직 없으므로 `guard`는 첫 설치로 보고 통과한다. 검사가 끝나면 merge commit으로 합친다(`gh pr merge --merge`). main 보호는 10단계에서 이 merge 뒤에 켠다. merge 뒤 `git switch main && git pull`을 하고, `git ls-tree -r --name-only origin/main`으로 원격에 구조가 그대로 있는지 보인다. `update-git-workflow`는 다음 업데이트에 다시 쓴다.
 10. **GitHub 설정** ✋: 각 명령을 실행하기 전에 내용을 보인다. 저장소 관리자 권한이 있어야 된다.
    - main 보호 ruleset: `install.py ruleset [--with-pr] [--with-commit-names]`의 JSON을 보이고
      `gh api -X POST repos/<owner>/<repo>/rulesets --input -`로 만든다. 지우기 금지, force push 금지, PR 필수, 필수 검사(`guard`, `test`, AI 리뷰를 넣었으면 `report`, `.github/workflows/commit-names.yml`이 있으면 `commit-names`)다.
