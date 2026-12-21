@@ -5,7 +5,9 @@ set -euo pipefail
 export LC_ALL=C
 stop() { echo "guard 막음: $1" >&2; exit 1; }
 COMMON=" tests docs shared restore backup data models "     # 모듈이 아닌 맨 위 폴더(점으로 시작하는 폴더도 모듈이 아님)
-NAMES="'모듈 이름', '<모듈>_release_vA.B.C', 'release_vA.B.C', 'shared_<작업>', 'restore_<작업>' 중 하나로 지으세요"
+NAMES="'모듈 이름', '<모듈>_release_vA.B.C', 'release_vA.B.C', 'restore_<모듈>', 'restore_main', 'update-git-workflow' 중 하나로 지으세요"
+CHECKS=" guard.sh review.py .github/ .githooks/ .claude/ "   # 검사 파일. update-git-workflow와 restore_main만 바꾼다
+PROJECT=project                                           # 모듈 표와 모듈 추가를 맡는 모듈
 HEAD_ROW="| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 
 modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". README의 모듈 표, 표가 없으면 맨 위 폴더
@@ -21,6 +23,13 @@ modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". README의 모듈 표, �
   git ls-tree -d --full-tree --name-only "$1" | while read -r d; do
     [[ $d == .* || $COMMON == *" $d "* ]] || printf '%s\t%s\n' "$d" "$d"
   done
+}
+
+checked() {  # $1=파일. 검사 파일인가
+  for c in $CHECKS; do
+    if [[ $c == */ && $1 == "$c"* ]] || [ "$1" = "$c" ]; then return 0; fi
+  done
+  return 1
 }
 
 named() { awk -F'\t' -v n="$1" '$1 == n { f = 1 } END { exit !f }' <<< "$2"; }   # $1=이름 $2=모듈 목록. 그 이름의 모듈이 있나
@@ -60,36 +69,51 @@ $gone"
   count=$(git diff --no-renames --diff-filter=D --name-only "$base" "$2" | wc -l)
   [ "$count" -le 20 ] || stop "파일을 $count개 지웁니다(최대 20개)"
 
-  [[ $3 != restore_?* ]] || return 0     # 복구 PR(사고 복구). 폴더 소멸과 대량 삭제만 본다. 승인자가 확인한다
-  dropped=$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))   # 이 branch가 표에서 지우거나 폴더를 바꾼 모듈
-  [ -z "$dropped" ] || stop "모듈 표에서 모듈이 빠지거나 폴더가 바뀝니다. 담당의 권한이 사라지므로 restore_ PR과 승인으로만 합니다:
-$dropped"
+  [ "$3" != restore_main ] || return 0   # 전체 복구. 폴더 소멸과 대량 삭제만 본다. 승인자가 확인한다
   changed=$(git -c core.quotePath=false diff --no-renames --name-only "$base" "$2")
   bad=""
-  if [[ $3 == shared_?* ]]; then          # 공통 파일과 새 모듈만. main에 있는 모듈의 파일은 그 담당 branch로
-    new=""                                 # 이 branch의 표에 새로 있는 이름이고, main에 없는 폴더인 모듈
+  if [[ $3 == restore_?* ]]; then        # 모듈 하나(그 안의 하위 모듈 포함)를 되돌린다
+    m=${3#restore_}
+    p=$(awk -F'\t' -v n="$m" '$1 == n { print $2 }' <<< "$mods")
+    [ -n "$p" ] || stop "main에 $m 모듈이 없습니다. $NAMES: $3"
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      [[ $f == "$p"/* ]] || bad+="$f"$'\n'
+    done <<< "$changed"
+    [ -z "$bad" ] || stop "$3 branch는 $m 모듈의 폴더($p/)만 되돌립니다. 여러 모듈은 restore_main으로 합니다:
+$bad"
+    return 0
+  fi
+  dropped=$(comm -23 <(modules "$base" | sort) <(modules "$2" | sort))   # 이 branch가 표에서 지우거나 폴더를 바꾼 모듈
+  [ -z "$dropped" ] || stop "모듈 표에서 모듈이 빠지거나 폴더가 바뀝니다. 담당의 권한이 사라지므로 restore_main PR과 승인으로만 합니다:
+$dropped"
+  if [ "$3" = update-git-workflow ]; then   # plugin 업데이트와 복구. 모듈의 파일은 바꾸지 않는다
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      o=$(owner "$f" "$mods")
+      [ -z "$o" ] || [ "$o" = "$PROJECT" ] || bad+="$f ($o)"$'\n'
+    done <<< "$changed"
+    [ -z "$bad" ] || stop "update-git-workflow branch는 모듈의 파일을 바꿀 수 없습니다:
+$bad"
+    return 0
+  fi
+  named "$folder" "$mods" ||
+    stop "main에 $folder 모듈이 없습니다. branch 이름은 $NAMES. 새 모듈은 $PROJECT branch에서 더합니다"
+  new=""                                   # project branch가 더하는 모듈: 이 branch의 표에 새로 있고, main에 없는 폴더
+  if [ "$folder" = "$PROJECT" ]; then
     while IFS=$'\t' read -r n p; do
       [ -n "$p" ] || continue
       named "$n" "$mods" || git cat-file -e "$1:$p" 2>/dev/null || new+="$n"$'\t'"$p"$'\n'
     done <<< "$(modules "$2")"
-    while IFS= read -r f; do
-      [ -n "$f" ] || continue
-      o=$(owner "$f" "$mods"$'\n'"$new")
-      [ -z "$o" ] || named "$o" "$new" || bad+="$f ($o)"$'\n'
-    done <<< "$changed"
-    [ -z "$bad" ] || stop "shared_ branch는 모듈의 파일을 바꿀 수 없습니다. 그 모듈의 branch로 바꾸세요:
-$bad"
-  else
-    named "$folder" "$mods" ||
-      stop "main에 $folder 모듈이 없습니다. branch 이름은 $NAMES. 새 모듈은 shared_add-$folder PR로 더합니다"
-    while IFS= read -r f; do
-      [ -n "$f" ] || continue
-      o=$(owner "$f" "$mods")
-      [ "$o" = "$folder" ] || bad+="$f (${o:-공통 파일})"$'\n'
-    done <<< "$changed"
-    [ -z "$bad" ] || stop "$folder 모듈 밖의 파일이 바뀝니다:
-$bad"
   fi
+  while IFS= read -r f; do                 # 내 모듈의 파일과 공통 파일만. 검사 파일과 다른 모듈의 파일은 막는다
+    [ -n "$f" ] || continue
+    if checked "$f"; then bad+="$f (검사 파일)"$'\n'; continue; fi
+    o=$(owner "$f" "$mods"$'\n'"$new")
+    [ -z "$o" ] || [ "$o" = "$folder" ] || named "$o" "$new" || bad+="$f ($o)"$'\n'
+  done <<< "$changed"
+  [ -z "$bad" ] || stop "$folder 모듈 밖의 파일이 바뀝니다:
+$bad"
 }
 
 if [ $# -eq 3 ]; then check "$@"; echo "guard 통과"; exit 0; fi

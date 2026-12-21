@@ -19,7 +19,8 @@ USAGE = """사용:
 내 설정(--update와 함께): --save=<파일,...> --reason="<이유>" | --apply=<파일,...> | --forget=<파일,...>
 """
 SPEC_FORMAT = """
-{"modules": [{"name", "role", "owner", "depends": [...], "path": 폴더(기본 name. core_login이면 core 안의 login), "test": 명령(기본 pytest)}]}
+{"lead": "@팀장", "modules": [{"name", "role", "owner", "depends": [...], "path": 폴더(기본 name. core_login이면 core 안의 login), "test": 명령(기본 pytest)}]}
+모듈 관리 모듈 project(폴더 project/, 담당 lead)는 적지 않아도 맨 앞에 더한다
 하위 모듈은 path를 상위 모듈 안에 둔다(예: {"name": "web_src_pages_page1", "path": "web/src/pages/page1"})"""
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(HERE / "member"))
@@ -35,9 +36,13 @@ def load_spec(path):
     """설계 파일에서 모듈 목록을 읽는다. 경로가 -이면 stdin에서 읽는다."""
     try:
         text = sys.stdin.read() if path == "-" else Path(path).read_text()
+        spec = json.loads(text)
         mods = [module(m["name"], m.get("path", ""), m.get("role", ""), m.get("owner", ""),
-                       m.get("depends", []), m.get("test", "")) for m in json.loads(text)["modules"]]
-        for m, raw in sorted(zip(mods, json.loads(text)["modules"]), key=lambda x: len(x[0]["name"])):   # 상위 모듈부터
+                       m.get("depends", []), m.get("test", "")) for m in spec["modules"]]
+        if "project" not in {m["name"] for m in mods}:   # 모듈 표와 모듈 추가, 담당 정하기를 맡는다
+            mods.insert(0, module("project", "project", "모듈 표, 모듈 추가, 담당 정하기", spec.get("lead", ""), test="true"))
+            spec["modules"].insert(0, {"path": "project"})
+        for m, raw in sorted(zip(mods, spec["modules"]), key=lambda x: len(x[0]["name"])):   # 상위 모듈부터
             if not raw.get("path"):
                 m["path"] = default_path(m["name"], mods) or die(f"{m['name']}의 폴더를 이름만으로 정할 수 없습니다. path를 적습니다")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
@@ -76,7 +81,7 @@ def tree(mods, with_pr):
 def readme_section(mods):
     return ("## 모듈\n\n" + table_section(mods) +
             "\n\n모듈마다 branch가 하나이고 이름은 모듈 이름과 같다(release는 `<모듈>_release_vA.B.C`). 그 branch는 그 모듈의 폴더만 바꾸고, "
-            "폴더 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 공통 파일은 `shared_<작업>` branch로 바꾼다. "
+            "폴더 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 공통 파일(모듈 폴더도 `project/`도 검사 파일도 아닌 파일)은 어느 모듈 branch에서나 바꾼다. 모듈 추가와 담당 정하기는 `project` branch로 한다. "
             "test는 그 모듈의 폴더에서 실행한다.\n")
 
 

@@ -21,17 +21,12 @@ if mine:   # main의 모듈 표가 바뀌었거나 guard.sh, .githooks/가 바�
 if mine:
     owned = ", ".join(f"{m[0]}({m[1] if len(m) > 1 else m[0]}/)" for m in mine)
     text = (f"이 저장소는 모듈별 저장소이고, 이 clone의 사용자가 맡은 모듈은 {owned}이다. "
-            "맡은 모듈의 폴더 밖과, 그 안에 있는 다른 모듈(README 모듈 표의 하위 모듈) 폴더의 파일은 고치지 않는다. 바꿔야 하면 멈추고 묻는다. "
+            "맡은 모듈의 폴더와 공통 파일만 고친다. 다른 모듈(그 안의 하위 모듈 포함)의 폴더와 검사 파일(`guard.sh`, `review.py`, `.github/`, `.githooks/`, `.claude/`)은 고치지 않는다. 바꿔야 하면 멈추고 묻는다. "
             "모듈마다 branch가 하나이고 이름은 모듈 이름과 같다. 작업은 `python3 .claude/module/setup.py branch [<모듈>]`로 그 branch에 최신 main을 합치고 시작한다. 나눠 맡을 만큼 큰 작업은 하위 모듈(<모듈>_<폴더>)로 더할지 묻는다. "
             "새 모듈을 더하자고 하면 `/module-setup`의 \"모듈 추가\"를 따른다.")
     if note:
         text += f" 세션 시작 때 설정을 확인한 결과를 사용자에게 알린다: {note}"
 else:
-    claims = subprocess.run(["git", "branch", "--list", "shared_claim-*", "--format=%(refname:short)"],
-                            capture_output=True, text=True).stdout.split()
     text = ("이 저장소는 모듈별 저장소인데, 이 clone의 사용자가 맡은 모듈이 아직 정해지지 않았다. "
             "사용자의 첫 요청을 처리하기 전에 이 사실을 알리고, `/module-setup`으로 맡은 모듈을 정할지 묻는다.")
-    if claims:
-        text += (f" 담당을 정하는 branch가 이미 있다: {', '.join(claims)}. 그 PR이 merge되어 main의 모듈 표에 담당이 적혔는지 "
-                 "`python3 .claude/module/setup.py modules`로 보고, 적혔으면 `/module-setup`의 설정 단계부터 잇는다.")
 print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}, ensure_ascii=False))

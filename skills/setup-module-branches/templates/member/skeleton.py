@@ -51,8 +51,8 @@ def default_path(name, mods):
 def name_problems(m):
     """모듈 이름을 branch 이름으로 쓸 수 없는 이유를 반환한다."""
     n, want, out = m["name"], m["path"].replace("/", "_"), []
-    if re.match(r"(shared|restore|release)_", n) or re.search(r"_release_v?\d", n):
-        out.append(f"모듈 이름 {n!r}: shared_, restore_, release_로 시작하거나 _release_<버전>이 들어가면 다른 branch와 구별할 수 없다")
+    if re.match(r"(restore|release)_", n) or re.search(r"_release_v?\d", n) or n in ("main", "update-git-workflow"):
+        out.append(f"모듈 이름 {n!r}: restore_, release_로 시작하거나 _release_<버전>이 들어가거나 main, update-git-workflow이면 다른 branch와 구별할 수 없다")
     if n != want:
         out.append(f"모듈 이름은 폴더 경로의 /를 _로 바꾼 것이다: {m['path']}/ -> {want} (지금 {n})")
     return out

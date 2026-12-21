@@ -4,19 +4,17 @@ description: 이 저장소에서 내가 맡은 모듈을 정하고, 그 모듈 �
 argument-hint: "[내 모듈 | add <새 모듈>]"
 ---
 
-이 저장소는 모듈마다 폴더 하나를 맡는다. 모듈과 폴더는 README의 모듈 표에 있다. 모듈마다 branch가 하나이고 이름은 모듈 이름과 같다(`api` branch는 api의 폴더만 바꾼다). 모듈 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 한 사람이 모듈 여러 개를 맡을 수 있지만 branch 하나는 모듈 하나만 바꾼다. 작업을 나눠 맡을 때는 branch를 더 만들지 않고 하위 모듈을 더한다(`api` 안의 로그인은 `api_login` 모듈). 모듈의 release branch는 `api_release_v1.0.0`처럼 짓는다.
-담당은 README의 모듈 표에 적는 PR이 main에 merge되어야 확정된다. 그 뒤의 설정은 이 clone에만 남고 commit하지 않는다. script: `python3 .claude/module/setup.py`.
+이 저장소는 모듈마다 폴더 하나를 맡는다. 모듈과 폴더는 README의 모듈 표에 있다. 모듈마다 branch가 하나이고 이름은 모듈 이름과 같다(`api` branch는 api의 폴더와 공통 파일을 바꾼다). 공통 파일은 모듈 폴더도 `project/`도 검사 파일(`guard.sh`, `review.py`, `.github/`, `.githooks/`, `.claude/`)도 아닌 파일이고, 문서는 code를 바꾼 PR에서 함께 고친다. 모듈 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 한 사람이 모듈 여러 개를 맡을 수 있지만 branch 하나는 모듈 하나만 바꾼다. 작업을 나눠 맡을 때는 branch를 더 만들지 않고 하위 모듈을 더한다(`api` 안의 로그인은 `api_login` 모듈). 모듈의 release branch는 `api_release_v1.0.0`처럼 짓는다.
+담당은 팀장이 `project` branch에서 README의 모듈 표에 적고, 그 PR이 main에 merge되어야 확정된다. 그 뒤의 설정은 이 clone에만 남고 commit하지 않는다. script: `python3 .claude/module/setup.py`.
 
-담당을 바꾸자고 하면 아래 "담당 바꾸기"로 간다. 인자가 `add`로 시작하거나 사용자가 새 모듈을 더하자고 하면 아래 "모듈 추가"로 간다.
+담당을 적거나 바꾸자고 하면 아래 "담당 정하기"로 간다. 인자가 `add`로 시작하거나 사용자가 새 모듈을 더하자고 하면 아래 "모듈 추가"로 간다.
 
 1. **모듈 고르기**: `python3 .claude/module/setup.py status`로 지금 상태를 본다. 인자(`$ARGUMENTS`)가 없으면 `python3 .claude/module/setup.py modules`의 목록(이름, 폴더, 하는 일, 담당)을 보이고 맡을 모듈을 묻는다. 여러 개를 맡아도 된다(예: 진입점 `web`과 페이지 `web_src_pages_page1`).
    - 담당이 본인으로 적혀 있으면 2단계를 건너뛴다.
-   - 다른 사람으로 적혀 있으면 알리고 다른 모듈을 고를지 묻는다. 담당을 바꾸기로 했으면 아래 "담당 바꾸기"로 간다.
-2. **담당 확정** (승인 받고): 본인의 GitHub 아이디를 묻는다(`gh`가 있으면 `gh api user -q .login`의 값을 보이고 확인한다).
-   - `python3 .claude/module/setup.py claim <모듈>=@<아이디> [<모듈>=@<아이디>...]`가 최신 main에서 `shared_claim-<모듈>` branch를 만들고 모듈 표의 담당 칸을 채운다.
-   - `git diff --cached`를 보이고, 이 저장소의 commit 규칙에 맞는 이름으로 commit해 `git push -u origin shared_claim-<모듈>`을 하고 PR을 연다.
-   - 여기서 멈춘다. 승인은 팀장이나 승인 담당자가 하고, PR이 merge되면 다시 `/module-setup`을 불러 3단계부터 잇는다고 알린다.
-   - 다른 사람의 PR이 먼저 merge되어 표가 충돌하면 같은 `claim` 명령을 다시 한 뒤 commit하고 push한다.
+   - 다른 사람으로 적혀 있으면 알리고 다른 모듈을 고를지 묻는다. 담당을 바꾸기로 했으면 팀장에게 요청한다(아래 "담당 정하기").
+2. **담당 확정**: 본인의 GitHub 아이디를 묻는다(`gh`가 있으면 `gh api user -q .login`의 값을 보이고 확인한다).
+   - 팀장에게 보낼 요청 한 줄을 만든다: "`<모듈>`의 담당을 `@<아이디>`로 적어 주세요". 팀장은 아래 "담당 정하기"로 적는다.
+   - 여기서 멈춘다. 그 PR이 merge되면 다시 `/module-setup`을 불러 3단계부터 잇는다고 알린다.
 3. **설정** (승인 받고): `python3 .claude/module/setup.py setup <내 모듈> [<내 모듈>...]`. main의 모듈 표에 담당이 없으면 멈춘다.
    - push 전 검사: `.git/hooks/pre-push`에 main의 `guard.sh`를 복사한다. 내 모듈 밖을 바꾼 branch는 push되지 않는다. 저장소에 `.githooks/`(commit 규칙)가 있으면 그 hook도 `.git/hooks/`에 복사하고 `core.hooksPath`를 끈다. `core.hooksPath=.githooks`는 sparse checkout이 `.githooks/`를 숨기면 hook을 아무 말 없이 건너뛰기 때문이다. 이 clone에서는 `git config core.hooksPath .githooks`를 다시 켜지 않는다.
    - 다른 모듈 수정 금지: `.claude/settings.local.json`. 남의 모듈 폴더와, 내가 맡지 않은 상위 모듈의 파일을 막는다. 새 세션부터 적용된다.
@@ -28,7 +26,7 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
 7. **보고**: 내 모듈, push 전 검사, 지금 branch를 보이고 매일 하는 순서를 알린다.
    ```bash
    python3 .claude/module/setup.py branch           # 작업을 시작할 때마다. 내 모듈 branch에 최신 main을 합친다
-   git add <내 모듈의 폴더>
+   git add <내 모듈의 폴더> <함께 고친 공통 파일>
    git commit -m "<이 저장소의 commit 규칙에 맞는 이름>"
    git fetch origin && git merge origin/main
    git push -u origin <내 모듈>                     # pre-push가 guard를 돌린다
@@ -36,31 +34,29 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
    그다음 GitHub에서 PR을 연다. merge된 뒤에도 branch를 지우지 않고 계속 쓴다.
    branch와 폴더의 이름이 같아 `git log <모듈>`은 어느 쪽인지 몰라 멈춘다. branch면 `git log <모듈> --`, 폴더면 `git log -- <모듈>`로 쓴다.
 
-## 담당 바꾸기
+## 담당 정하기 (팀장)
 
-PR 하나로 바꾸고, 표의 담당 칸을 먼저 비우지 않는다. 누가 하는지 먼저 묻는다.
+담당을 처음 적거나 바꾸는 것은 팀장의 일이다. 팀원은 팀장에게 요청한다. 사용자가 팀장이 아니면 요청 한 줄만 만들어 주고 멈춘다.
 
-- **팀원**: 바꾸는 사람 중 한 명이 신청하고, 팀장이나 승인 담당자가 승인한다.
-- **팀장**: 본인이 맡지 않은 모듈도 바꿀 수 있다. 당사자의 신청이나 동의가 없어도 된다. 1단계에서 남은 작업만 확인하고, PR은 승인 담당자가 승인하거나 팀장이 저장소 관리자의 예외로 merge한다. 바뀐 사람에게 알린다.
-
-1. **확인** (묻고): (팀원이면) 넘기는 사람이 동의했는지, 그 모듈에 merge되지 않은 작업이 있는지. 있으면 먼저 merge하거나, push해 두고 새 담당이 그 `<모듈>` branch를 이어받는다.
-2. **신청** (승인 받고): 한 모듈을 넘기면 `python3 .claude/module/setup.py claim core=@<새 담당> --replace`, 맞바꾸면 두 모듈을 한 번에 적는다(`claim core=@c web=@b --replace`). 나머지는 "담당 확정"과 같이 commit, push하고 PR을 연다. PR 본문에 이유를 적고, 팀원이면 상대가 동의했다는 것도 적는다.
-3. **merge된 뒤**: 바뀐 사람 모두 자기 clone에서 `/module-setup`을 다시 한다. 다음 세션을 열 때 hook이 담당이 바뀌었다고 알린다. 담당을 모두 넘긴 사람은 새 모듈을 고른다.
+1. **확인** (묻고): 바꾸는 것이면 그 모듈에 merge되지 않은 작업이 있는지. 있으면 먼저 merge하거나, push해 두고 새 담당이 그 `<모듈>` branch를 이어받는다. 당사자의 신청이나 동의가 없어도 된다.
+2. **적기** (승인 받고): `python3 .claude/module/setup.py claim <모듈>=@<아이디> [<모듈>=@<아이디>...]`. 이미 다른 담당이 있으면 `--replace`를 붙인다. `project` branch로 옮겨 원격의 `project`와 최신 main을 합치고 표의 담당 칸을 고친다. 여러 사람의 요청은 한 번에 적어도 된다.
+3. **올리기** (승인 받고): `git diff`를 보이고, 이 저장소의 commit 규칙에 맞는 이름으로 commit해 `git push -u origin project`를 하고 PR을 연다(이미 열려 있으면 그 PR에 쌓인다). PR은 승인 담당자가 승인하거나 팀장이 저장소 관리자의 예외로 merge한다.
+4. **merge된 뒤**: 바뀐 사람에게 알린다. 그 사람들은 자기 clone에서 `/module-setup`을 다시 한다. 담당을 모두 넘긴 사람은 새 모듈을 고른다.
 
 ## 모듈 추가
 
-누구나 할 수 있다. 새 모듈은 `shared_add-<모듈>` branch의 PR로 main에 들어가고, merge는 승인자가 정한다. 새 모듈의 branch는 merge된 뒤에 `setup.py branch`로 최신 main에서 만든다. `shared_add-<모듈>`에서 갈라지면 모듈 밖의 변경(`test.yml`, README)까지 함께 올라가 guard가 막는다.
+누구나 할 수 있다. 새 모듈은 `project` branch의 PR로 main에 들어가고, merge는 승인자가 정한다. 새 모듈의 branch는 merge된 뒤에 `setup.py branch`로 최신 main에서 만든다. `project`에서 갈라지면 `project/`의 변경까지 함께 올라가 guard가 막는다.
 
 1. **정하기** (묻고): 모듈 이름(영문, 숫자, `_ . -`. 저장소 전체에서 겹치지 않게. 폴더 경로의 `/`를 `_`로 바꾼 것이다), 하는 일 한 줄, 담당(본인이 맡으면 본인의 `@아이디`, 아니면 비움), 부르는 모듈(main에 있는 모듈만. 서로 부르지 않게 한다), 폴더(맨 위 또는 상위 모듈 안의 새 경로), test 명령(기본 pytest. `|`와 `` ` ``는 쓰지 않는다). `python3 .claude/module/setup.py modules`로 지금 모듈을 보인다.
 2. **만들기** (승인 받고): `python3 .claude/module/setup.py add <모듈> "<하는 일>" [--owner <담당>] [--depends <부르는 모듈,...>] [--path <폴더>] [--test "<test 명령>"]`.
    `--path` 기본값은 `<모듈>`(맨 위 폴더)이고, 이름이 상위 모듈로 시작하면 그 안의 폴더다(`core_login`은 `core/login`). 사이에 모듈이 아닌 폴더가 있으면 `--path`를 적는다(예: `web_src_pages_page3`에 `web/src/pages/page3`). `--test` 기본값은 pytest이고, 그 모듈의 폴더에서 실행한다.
-   최신 main에서 `shared_add-<모듈>` branch를 만들고 다음을 쓴다. commit은 하지 않는다.
+   `project` branch로 옮겨 원격의 `project`와 최신 main을 합치고 다음을 쓴다. commit은 하지 않는다.
    - 기본 test면 `<폴더>/README.md`, `requirements.txt`, `src/.gitkeep`, `tests/test_layout.py`. 다른 test면 `<폴더>/README.md`만
    - `README.md`의 모듈 표에 한 줄
 3. **확인**: `git diff`와 `git status --short`를 보인다. `(cd <폴더> && <test 명령>)`이 통과해야 한다. 기본 test가 아니면 그 언어의 첫 test를 함께 만들지 묻는다. `test.yml`은 README의 모듈 표를 읽으므로 고치지 않는다.
-4. **올리기** (승인 받고): 이 저장소의 commit 규칙에 맞는 이름으로 commit하고 `git push -u origin shared_add-<모듈>`. 그다음 PR을 연다(`gh pr create`가 있으면 그것으로, 없으면 GitHub에서).
+4. **올리기** (승인 받고): 이 저장소의 commit 규칙에 맞는 이름으로 commit하고 `git push -u origin project`. 그다음 PR을 연다(이미 열려 있으면 그 PR에 쌓인다)(`gh pr create`가 있으면 그것으로, 없으면 GitHub에서).
 5. **보고**: PR이 merge되면 할 일을 알린다.
-   - 새 모듈을 맡을 사람: 그 clone에서 `/module-setup <모듈>`. 담당을 비워 두었으면 담당을 확정하는 PR부터 만든다.
+   - 새 모듈을 맡을 사람: 그 clone에서 `/module-setup <모듈>`. 담당을 비워 두었으면 팀장에게 담당을 적어 달라고 요청한다.
    - 다른 팀원: 따로 할 일이 없다. 다음 세션을 열 때 금지 목록에 새 모듈이 더해진다.
    - 담당자가 `<폴더>/README.md`의 "연결 방법"을 채운다.
 

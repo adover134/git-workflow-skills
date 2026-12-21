@@ -124,12 +124,23 @@ def test_branch_of_other_module_is_refused(repo):
 def test_sub_module_goes_inside_the_parent(repo):
     run(repo, "git", "switch", "-q", "main")
     member(repo, "add", "core_login", "로그인")
-    assert current(repo) == "shared_add-core_login"
+    assert current(repo) == "project"
     assert (repo / "core/login/README.md").exists()
     assert "| `core_login` | [`core/login/`]" in (repo / "README.md").read_text()
 
 
-@pytest.mark.parametrize("args", [("login", "--path", "core/login"), ("shared_x",), ("core_release_v1.0.0",), ("core_src_login",), ("core_login", "--path", "core/src/login")])
+def test_owner_is_written_on_the_project_branch(repo):
+    member(repo, "claim", "web=@c", "--replace")
+    assert current(repo) == "project"
+    assert "| `web` | [`web/`](web/) | 화면 | @c |" in (repo / "README.md").read_text()
+
+
+def test_installer_adds_the_project_module(repo):
+    assert "| `project` | [`project/`](project/) |" in (repo / "README.md").read_text()
+    assert (repo / "project").is_dir()
+
+
+@pytest.mark.parametrize("args", [("login", "--path", "core/login"), ("restore_x",), ("update-git-workflow",), ("main",), ("core_release_v1.0.0",), ("core_src_login",), ("core_login", "--path", "core/src/login")])
 def test_names_that_do_not_fit_a_branch_are_refused(repo, args):
     out = member(repo, "add", args[0], "설명", *args[1:], check=False)
     assert out.returncode == 1

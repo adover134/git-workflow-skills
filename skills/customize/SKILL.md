@@ -21,7 +21,7 @@ script: `python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py"` (아래에
    - 설치 인자로 바꿀 수 있는 것(commit 종류, 작업 branch, 버전 파일, AI 리뷰 여부 등)이면 파일을 고치지 않는다. 그 skill의 처음 설치하는 명령을 새 인자로 실행하면 업데이트 때도 남는다고 알린다.
    - `.claude/settings.json`에 plugin이 넣은 값은 등록할 수 없다.
 2. **무엇을 왜 바꾸는지 정하기** ✋: 바꿀 줄과 이유 한 줄을 보이고 확인받는다. 검사를 끄거나 약하게 하는 변경(예: `guard.sh`의 검사 빼기)이면 무엇이 막히지 않게 되는지 말한다.
-3. **고치기**: 모듈 저장소면 최신 main에서 `shared_customize-<작업>` branch를 만든다. 파일을 고치고 `python3 -m pytest tests -q`를 돌린다. 실패하면 멈추고 보인다.
+3. **고치기**: 모듈 저장소면 최신 main에서 `update-git-workflow` branch를 만든다(고치는 파일이 검사 파일이라 이 branch만 바꿀 수 있다). 파일을 고치고 `python3 -m pytest tests -q`를 돌린다. 실패하면 멈추고 보인다.
 4. **등록** ✋: `git diff -- <파일>`을 보이고 승인받은 뒤 실행한다. `git_guard.py`가 한 번 더 묻는다. 거절되면 우회하지 않고 사용자에게 명령을 알린다.
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/../<skill>/scripts/install.py" --update . --save=<파일,...> --reason="<이유>"

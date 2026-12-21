@@ -22,9 +22,9 @@ def commit_all(repo, message):
 
 @pytest.fixture
 def repo(tmp_path):
-    """A/, B/, C/와 맨 위 파일이 있는 저장소를 만든다."""
+    """A/, B/, C/, project/와 맨 위 파일이 있는 저장소를 만든다."""
     git(tmp_path, "init", "-q", "-b", "main")
-    for folder in "ABC":
+    for folder in ["A", "B", "C", "project"]:
         (tmp_path / folder).mkdir()
         (tmp_path / folder / "code.py").write_text(f"# {folder}\n")
     (tmp_path / "README.md").write_text("readme\n")
@@ -68,33 +68,75 @@ def test_own_folder_change_passes(repo):
     assert result.returncode == 0, result.stderr
 
 
-def test_shared_branch_may_change_top_files(repo):
-    branch(repo, "shared_readme")
+def test_module_branch_may_change_common_files(repo):
+    branch(repo, "A")
+    (repo / "A" / "login.py").write_text("x = 1\n")
     (repo / "README.md").write_text("new\n")
-    (repo / "tests").mkdir()
-    (repo / "tests" / "test_x.py").write_text("\n")
-    commit_all(repo, "공통 변경")
-    result = guard(repo, "shared_readme")
+    (repo / "docs").mkdir()
+    (repo / "docs" / "login.md").write_text("로그인 설명\n")
+    commit_all(repo, "A와 그 문서")
+    result = guard(repo, "A")
     assert result.returncode == 0, result.stderr
 
 
-def test_shared_branch_may_add_new_module(repo):
-    branch(repo, "shared_add-D")
+def test_project_branch_may_add_new_module(repo):
+    branch(repo, "project")
     (repo / "D").mkdir()
     (repo / "D" / "code.py").write_text("# D\n")
     (repo / "README.md").write_text("A, B, C, D\n")
     commit_all(repo, "D 모듈 추가")
-    result = guard(repo, "shared_add-D")
+    result = guard(repo, "project")
     assert result.returncode == 0, result.stderr
 
 
-def test_restore_branch_may_change_modules(repo):
+def test_restore_branch_may_change_its_module(repo):
+    branch(repo, "restore_B")
+    (repo / "B" / "code.py").write_text("# B 예전 내용\n")
+    commit_all(repo, "B 복구")
+    result = guard(repo, "restore_B")
+    assert result.returncode == 0, result.stderr
+
+
+def test_restore_branch_changing_other_module_is_blocked(repo):
     branch(repo, "restore_B")
     (repo / "B" / "code.py").write_text("# B 예전 내용\n")
     (repo / "C" / "code.py").write_text("# C 예전 내용\n")
     commit_all(repo, "B, C 복구")
     result = guard(repo, "restore_B")
+    assert result.returncode == 1
+    assert "C/code.py" in result.stderr and "restore_main" in result.stderr
+
+
+def test_restore_main_may_change_modules_and_checks(repo):
+    branch(repo, "restore_main")
+    (repo / "B" / "code.py").write_text("# B 예전 내용\n")
+    (repo / "C" / "code.py").write_text("# C 예전 내용\n")
+    (repo / "guard.sh").write_text("# 예전 검사\n")
+    commit_all(repo, "전체 복구")
+    result = guard(repo, "restore_main")
     assert result.returncode == 0, result.stderr
+
+
+def test_update_branch_may_change_checks_and_common_files(repo):
+    branch(repo, "update-git-workflow")
+    (repo / ".github" / "workflows").mkdir(parents=True)
+    (repo / ".github" / "workflows" / "guard.yml").write_text("on: pull_request\n")
+    (repo / "guard.sh").write_text("# 새 검사\n")
+    (repo / "README.md").write_text("new\n")
+    (repo / "project" / "modules.md").write_text("표\n")
+    commit_all(repo, "plugin 업데이트")
+    result = guard(repo, "update-git-workflow")
+    assert result.returncode == 0, result.stderr
+
+
+def test_update_branch_changing_module_is_blocked(repo):
+    branch(repo, "update-git-workflow")
+    (repo / "guard.sh").write_text("# 새 검사\n")
+    (repo / "A" / "code.py").write_text("# 바꿈\n")
+    commit_all(repo, "업데이트에 A를 섞음")
+    result = guard(repo, "update-git-workflow")
+    assert result.returncode == 1
+    assert "A/code.py (A)" in result.stderr
 
 
 def test_deleting_up_to_20_files_in_own_folder_passes(repo):
@@ -204,28 +246,32 @@ def test_change_outside_own_folder_is_blocked(repo):
     assert "B/code.py" in result.stderr
 
 
-def test_change_to_workflow_from_module_branch_is_blocked(repo):
-    branch(repo, "A")
-    (repo / ".github" / "workflows").mkdir(parents=True)
-    (repo / ".github" / "workflows" / "guard.yml").write_text("on: push\n")
-    commit_all(repo, "검사 설정 변경")
-    assert guard(repo, "A").returncode == 1
+@pytest.mark.parametrize("name", ["A", "project"])
+@pytest.mark.parametrize("rel", [".github/workflows/guard.yml", "guard.sh", ".githooks/commit-msg", ".claude/settings.json"])
+def test_check_files_from_module_branch_are_blocked(repo, name, rel):
+    branch(repo, name)
+    (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+    (repo / rel).write_text("# 바꿈\n")
+    commit_all(repo, "검사 파일 변경")
+    result = guard(repo, name)
+    assert result.returncode == 1
+    assert f"{rel} (검사 파일)" in result.stderr
 
 
-def test_whole_folder_disappearing_is_blocked_even_on_shared(repo):
-    branch(repo, "shared_cleanup")
+def test_whole_folder_disappearing_is_blocked_even_on_project(repo):
+    branch(repo, "project")
     shutil.rmtree(repo / "C")
     commit_all(repo, "C 삭제")
-    result = guard(repo, "shared_cleanup")
+    result = guard(repo, "project")
     assert result.returncode == 1
     assert "C" in result.stderr
 
 
 def test_whole_folder_disappearing_is_blocked_even_on_restore(repo):
-    branch(repo, "restore_x")
+    branch(repo, "restore_main")
     shutil.rmtree(repo / "C")
     commit_all(repo, "C 삭제")
-    assert guard(repo, "restore_x").returncode == 1
+    assert guard(repo, "restore_main").returncode == 1
 
 
 def test_deleting_more_than_20_files_is_blocked(repo):
@@ -239,7 +285,7 @@ def test_deleting_more_than_20_files_is_blocked(repo):
     assert guard(repo, "A").returncode == 1
 
 
-@pytest.mark.parametrize("name", ["A/login", "shared/readme", "A_login", "A_release_", "A_release_next", "release_1.0", "A_release_1.0.0", "A_release_v1", "A_release_v1.0", "A_release_v1.0.0.0", "X_release_v1.0.0"])
+@pytest.mark.parametrize("name", ["A/login", "shared/readme", "shared_readme", "shared", "restore", "restore_", "restore_X", "update", "A_login", "A_release_", "A_release_next", "release_1.0", "A_release_1.0.0", "A_release_v1", "A_release_v1.0", "A_release_v1.0.0.0", "X_release_v1.0.0"])
 def test_other_branch_names_are_blocked(repo, name):
     branch(repo, name)
     (repo / "A" / "login.py").write_text("x = 1\n")
@@ -273,12 +319,12 @@ def test_branch_without_module_name_is_blocked(repo):
     assert guard(repo, "login").returncode == 1
 
 
-def test_shared_branch_changing_module_is_blocked(repo):
-    branch(repo, "shared_fix")
+def test_project_branch_changing_module_is_blocked(repo):
+    branch(repo, "project")
     (repo / "README.md").write_text("new\n")
     (repo / "B" / "code.py").write_text("# B2\n")
     commit_all(repo, "공통 변경에 B를 섞음")
-    result = guard(repo, "shared_fix")
+    result = guard(repo, "project")
     assert result.returncode == 1
     assert "B/code.py" in result.stderr
 
@@ -290,7 +336,7 @@ def test_new_folder_without_module_addition_is_blocked(repo):
     commit_all(repo, "main에 없는 모듈")
     result = guard(repo, "X")
     assert result.returncode == 1
-    assert "shared_add-X" in result.stderr
+    assert "project branch" in result.stderr
 
 
 def test_common_folder_is_not_a_module(repo):
@@ -324,14 +370,14 @@ def table(rows):
     return f"# 시험\n\n## 모듈\n\n{TABLE}\n|---|---|---|---|---|---|\n{body}\n\n다음 절\n"
 
 
-NESTED = [("web", "web"), ("web_src_pages_page1", "web/src/pages/page1"), ("web_src_pages_page2", "web/src/pages/page2"), ("B", "B")]
+NESTED = [("project", "project"), ("web", "web"), ("web_src_pages_page1", "web/src/pages/page1"), ("web_src_pages_page2", "web/src/pages/page2"), ("B", "B")]
 
 
 @pytest.fixture
 def nested(tmp_path):
     """web/ 안에 하위 모듈 page1, page2가 있는 저장소를 만든다."""
     git(tmp_path, "init", "-q", "-b", "main")
-    for rel in ["web/src/App.tsx", "web/src/pages/page1/index.tsx",
+    for rel in ["project/README.md", "web/src/App.tsx", "web/src/pages/page1/index.tsx",
                 "web/src/pages/page2/index.tsx", "B/code.py"]:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text(f"// {rel}\n")
@@ -346,6 +392,21 @@ def change(repo, name, rel, text="// 바꿈\n"):
     (repo / rel).write_text(text)
     commit_all(repo, "변경")
     return guard(repo, name)
+
+
+def test_restore_of_parent_module_includes_sub_modules(nested):
+    branch(nested, "restore_web")
+    (nested / "web/src/App.tsx").write_text("// 예전\n")
+    (nested / "web/src/pages/page1/index.tsx").write_text("// 예전\n")
+    commit_all(nested, "web 복구")
+    result = guard(nested, "restore_web")
+    assert result.returncode == 0, result.stderr
+
+
+def test_restore_of_sub_module_stays_inside(nested):
+    result = change(nested, "restore_web_src_pages_page1", "web/src/App.tsx")
+    assert result.returncode == 1
+    assert "web/src/pages/page1/" in result.stderr
 
 
 def test_sub_module_change_passes(nested):
@@ -376,49 +437,48 @@ def test_parent_module_changing_sub_module_is_blocked(nested):
     assert "(web_src_pages_page1)" in result.stderr
 
 
-def test_top_file_from_module_branch_is_blocked(nested):
-    result = change(nested, "web_src_pages_page1", "README.md", table(NESTED + [("web_src_pages_page3", "web/src/pages/page3")]))
-    assert result.returncode == 1
-    assert "README.md (공통 파일)" in result.stderr
+def test_sub_module_may_change_common_file(nested):
+    result = change(nested, "web_src_pages_page1", "docs/page1.md")
+    assert result.returncode == 0, result.stderr
 
 
-def test_shared_branch_may_add_sub_module(nested):
-    branch(nested, "shared_add-page3")
+def test_project_branch_may_add_sub_module(nested):
+    branch(nested, "project")
     (nested / "web/src/pages/page3").mkdir()
     (nested / "web/src/pages/page3/index.tsx").write_text("// page3\n")
     (nested / "README.md").write_text(table(NESTED + [("web_src_pages_page3", "web/src/pages/page3")]))
     commit_all(nested, "page3 추가")
-    result = guard(nested, "shared_add-page3")
+    result = guard(nested, "project")
     assert result.returncode == 0, result.stderr
 
 
-def test_shared_branch_cannot_claim_existing_folder(nested):
-    branch(nested, "shared_sneak")
+def test_project_branch_cannot_claim_existing_folder(nested):
+    branch(nested, "project")
     (nested / "web/src/App.tsx").write_text("// 바꿈\n")
     (nested / "README.md").write_text(table(NESTED + [("x", "web/src")]))
     commit_all(nested, "있는 폴더를 새 모듈로 적음")
-    result = guard(nested, "shared_sneak")
+    result = guard(nested, "project")
     assert result.returncode == 1
     assert "web/src/App.tsx (web)" in result.stderr
 
 
-def test_shared_branch_changing_parent_module_is_blocked(nested):
-    result = change(nested, "shared_fix", "web/src/App.tsx")
+def test_project_branch_changing_parent_module_is_blocked(nested):
+    result = change(nested, "project", "web/src/App.tsx")
     assert result.returncode == 1
 
 
 def test_unknown_module_in_table_is_blocked(nested):
     result = change(nested, "web_src_pages_page9", "web/src/pages/page9/index.tsx")
     assert result.returncode == 1
-    assert "shared_add-web_src_pages_page9" in result.stderr
+    assert "project branch" in result.stderr
 
 
-def test_shared_branch_cannot_reuse_module_name(nested):
-    branch(nested, "shared_sneak")
+def test_project_branch_cannot_reuse_module_name(nested):
+    branch(nested, "project")
     (nested / "web/src/pages/page1/index.tsx").write_text("// 바꿈\n")
     (nested / "README.md").write_text(table(NESTED + [("web_src_pages_page1", "nope")]))
     commit_all(nested, "있는 이름으로 새 줄")
-    result = guard(nested, "shared_sneak")
+    result = guard(nested, "project")
     assert result.returncode == 1
     assert "(web_src_pages_page1)" in result.stderr
 
@@ -432,14 +492,6 @@ def test_crlf_readme_is_read(nested):
     assert "(web_src_pages_page1)" in result.stderr
 
 
-@pytest.mark.parametrize("name", ["shared", "shared_", "restore", "restore_"])
-def test_shared_or_restore_without_work_is_blocked(repo, name):
-    branch(repo, name)
-    (repo / "README.md").write_text("new\n")
-    commit_all(repo, "작업 이름이 없음")
-    assert guard(repo, name).returncode == 1
-
-
 def test_sub_module_folder_disappearing_is_blocked(nested):
     branch(nested, "web_src_pages_page1")
     shutil.rmtree(nested / "web/src/pages/page1")
@@ -450,34 +502,34 @@ def test_sub_module_folder_disappearing_is_blocked(nested):
 
 
 def test_sub_module_folder_disappearing_is_blocked_even_on_restore(nested):
-    branch(nested, "restore_x")
+    branch(nested, "restore_main")
     shutil.rmtree(nested / "web/src/pages/page2")
     commit_all(nested, "page2 폴더 삭제")
-    result = guard(nested, "restore_x")
+    result = guard(nested, "restore_main")
     assert result.returncode == 1
     assert "page2" in result.stderr
 
 
-def test_shared_branch_removing_module_row_is_blocked(nested):
-    result = change(nested, "shared_table", "README.md", table([r for r in NESTED if r[0] != "web_src_pages_page2"]))
+def test_removing_module_row_is_blocked(nested):
+    result = change(nested, "project", "README.md", table([r for r in NESTED if r[0] != "web_src_pages_page2"]))
     assert result.returncode == 1
     assert "page2" in result.stderr
 
 
-def test_shared_branch_moving_module_folder_in_table_is_blocked(nested):
+def test_moving_module_folder_in_table_is_blocked(nested):
     rows = [(n, "web/pages/page1" if n == "web_src_pages_page1" else p) for n, p in NESTED]
-    result = change(nested, "shared_table", "README.md", table(rows))
+    result = change(nested, "project", "README.md", table(rows))
     assert result.returncode == 1
     assert "page1" in result.stderr
 
 
-def test_restore_branch_may_remove_module_row(nested):
-    result = change(nested, "restore_table", "README.md", table([r for r in NESTED if r[0] != "web_src_pages_page2"]))
+def test_restore_main_may_remove_module_row(nested):
+    result = change(nested, "restore_main", "README.md", table([r for r in NESTED if r[0] != "web_src_pages_page2"]))
     assert result.returncode == 0, result.stderr
 
 
 def test_module_added_on_main_after_branching_is_not_counted(nested):
-    branch(nested, "shared_docs")
+    branch(nested, "B")
     (nested / "docs").mkdir()
     (nested / "docs/a.md").write_text("a\n")
     commit_all(nested, "문서")
@@ -487,7 +539,7 @@ def test_module_added_on_main_after_branching_is_not_counted(nested):
         (nested / "web/src/pages/page3/index.tsx").write_text("// page3\n")
         (nested / "README.md").write_text(table(NESTED + [("web_src_pages_page3", "web/src/pages/page3")]))
     on_main(nested, "page3 추가", add_page3)
-    result = guard(nested, "shared_docs")
+    result = guard(nested, "B")
     assert result.returncode == 0, result.stderr
 
 
