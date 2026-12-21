@@ -40,12 +40,12 @@ argument-hint: "[내 모듈 | add <새 모듈>]"
 
 1. **확인** (묻고): 바꾸는 것이면 그 모듈에 merge되지 않은 작업이 있는지. 있으면 먼저 merge하거나, push해 두고 새 담당이 그 `<모듈>` branch를 이어받는다. 당사자의 신청이나 동의가 없어도 된다.
 2. **적기** (승인 받고): `python3 .claude/module/setup.py claim <모듈>=@<아이디> [<모듈>=@<아이디>...]`. 이미 다른 담당이 있으면 `--replace`를 붙인다. `project` branch로 옮겨 원격의 `project`와 최신 main을 합치고 표의 담당 칸을 고친다. 여러 사람의 요청은 한 번에 적어도 된다.
-3. **올리기** (승인 받고): `git diff`를 보이고, 이 저장소의 commit 규칙에 맞는 이름으로 commit해 `git push -u origin project`를 하고 PR을 연다(이미 열려 있으면 그 PR에 쌓인다). PR은 승인 담당자가 승인하거나 팀장이 저장소 관리자의 예외로 merge한다.
+3. **올리기** (승인 받고): `git diff`를 보이고, 이 저장소의 commit 규칙에 맞는 이름으로 commit해 `git push -u origin project`를 하고 PR을 연다(이미 열려 있으면 그 PR에 쌓인다). `project/`는 팀장만 승인하므로(`CODEOWNERS`), 팀장이 저장소 관리자의 예외로 merge한다.
 4. **merge된 뒤**: 바뀐 사람에게 알린다. 그 사람들은 자기 clone에서 `/module-setup`을 다시 한다. 담당을 모두 넘긴 사람은 새 모듈을 고른다.
 
-## 모듈 추가
+## 모듈 추가 (팀장)
 
-누구나 할 수 있다. 새 모듈은 `project` branch의 PR로 main에 들어가고, merge는 승인자가 정한다. 새 모듈의 branch는 merge된 뒤에 `setup.py branch`로 최신 main에서 만든다. `project`에서 갈라지면 `project/`의 변경까지 함께 올라가 guard가 막는다.
+팀장(저장소 소유자)만 한다. `setup.py add`는 `gh`에 로그인한 아이디가 저장소 소유자가 아니면 멈춘다. 팀원은 필요한 모듈을 팀장에게 요청한다. 새 모듈은 `project` branch의 PR로 main에 들어간다. 새 모듈의 branch는 merge된 뒤에 `setup.py branch`로 최신 main에서 만든다. `project`에서 갈라지면 `project/`의 변경까지 함께 올라가 guard가 막는다.
 
 1. **정하기** (묻고): 모듈 이름(폴더 경로의 `/`를 `_`로 바꾼 것. 폴더 이름은 영문, 숫자, `. -`만 쓰고 `_`는 쓰지 않는다. 저장소 전체에서 겹치지 않게), 하는 일 한 줄, 담당(본인이 맡으면 본인의 `@아이디`, 아니면 비움), 부르는 모듈(main에 있는 모듈만. 서로 부르지 않게 한다), test 명령(기본 pytest. `|`와 `` ` ``는 쓰지 않는다). `python3 .claude/module/setup.py modules`로 지금 모듈을 보인다.
 2. **만들기** (승인 받고): `python3 .claude/module/setup.py add <모듈> "<하는 일>" [--owner <담당>] [--depends <부르는 모듈,...>] [--test "<test 명령>"]`.

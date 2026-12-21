@@ -15,8 +15,8 @@ ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_outp
 GIT_DIR = Path(subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
 MINE = GIT_DIR / "module"            # 줄마다 "이름<TAB>폴더<TAB>담당"
 MANAGED = GIT_DIR / "module-deny"    # 이 script가 settings.local.json에 넣은 금지 규칙
-COMMON_DIRS = [".github", "tests", "docs", ".claude"]
-PROJECT = "project"                  # 모듈 표와 모듈 추가를 맡는 모듈. 팀장이 담당한다   # 펼칠 공통 폴더(main에 있는 것만)
+COMMON_DIRS = [".github", "tests", "docs", ".claude"]   # 펼칠 공통 폴더(main에 있는 것만)
+PROJECT = "project"                  # 모듈 표와 모듈 추가, 삭제를 맡는 모듈. 팀장이 담당한다
 EXTRA_DENY = ["Bash(git push * --force*)", "Bash(git push -f*)", "Bash(git push *--no-verify*)"]
 ASK = ["Bash(rm *)", "Bash(git rm *)", "Bash(git merge *)"]
 USAGE = """사용(저장소 맨 위에서): python3 .claude/module/setup.py <명령>
@@ -238,6 +238,7 @@ def add(argv):
     p.add_argument("--owner", default=""), p.add_argument("--depends", default="")
     p.add_argument("--test", default="")
     a = p.parse_args(argv)
+    need_lead("모듈 추가")
     mods = modules()
     new = module(a.name, a.owner, a.test, a.role, [d for d in a.depends.split(",") if d])
     if "/" in new["path"] and not main_table():
@@ -247,7 +248,7 @@ def add(argv):
         sys.exit("\n".join(bad))
     if subprocess.run(["git", "cat-file", "-e", f"origin/main:{new['path']}"], cwd=ROOT, capture_output=True).returncode == 0:
         sys.exit(f"{new['path']}/은 main에 이미 있는 폴더입니다. 새 모듈은 새 폴더에 만듭니다")
-    switch_module(PROJECT)
+    to_project()
     if sparse_on():
         git("sparse-checkout", "add", new["path"])
     for rel, body in module_files(new).items():
@@ -262,6 +263,31 @@ def add(argv):
     print(f"branch {PROJECT} (원격의 {PROJECT}와 최신 main을 합침). commit하지 않았다")
     print("만든 것: " + ", ".join(module_files(new)))
     print(f"고친 것: {table.relative_to(ROOT)}의 모듈 표" if text else f"{TABLE_FILE}에 모듈 표가 없어 이 줄을 넣지 못했습니다: {readme_row(new)}")
+
+
+def gh(*args):
+    """gh의 출력을 반환한다. 실패하면 빈 값을 반환한다."""
+    try:
+        out = subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
+def need_lead(what):
+    """gh에 로그인한 사람이 팀장(저장소 소유자)이 아니면 멈춘다."""
+    me, lead = gh("api", "user", "--jq", ".login"), gh("repo", "view", "--json", "owner", "--jq", ".owner.login")
+    if not me or not lead:
+        sys.exit(f"{what}는 팀장(저장소 소유자)만 합니다. GitHub 아이디를 확인하지 못했습니다. gh auth login을 합니다")
+    if me.lower() != lead.lower():
+        sys.exit(f"{what}는 팀장(저장소 소유자 @{lead})만 합니다. 팀장에게 요청합니다(지금 @{me})")
+
+
+def to_project():
+    """project branch로 옮기고, 숨긴 project/를 펼친다."""
+    switch_module(PROJECT)
+    if sparse_on():
+        git("sparse-checkout", "add", PROJECT)
 
 
 def known(names, mods):
@@ -288,7 +314,7 @@ def claim(argv):
     taken = [f"{m['name']}: {m['owner']}" for m in todo if m["owner"]]
     if taken and not a.replace:
         sys.exit("이미 담당이 있습니다: " + ", ".join(taken) + ". 본인이면 그대로 setup을 하고, 담당을 바꾸기로 했으면 --replace를 붙입니다")
-    switch_module(PROJECT)
+    to_project()
     table = table_path()
     text = table.read_text()   # project branch에 쌓인 다른 변경을 남긴다
     for m in todo:
@@ -300,6 +326,7 @@ def claim(argv):
 
 def remove(names):
     """모듈의 폴더와 표의 줄을 지우는 branch를 만든다."""
+    need_lead("모듈 삭제")
     mods = modules()
     if not main_table():
         sys.exit(f"{TABLE_FILE}에 모듈 표가 없습니다. 모듈 삭제는 표의 줄과 폴더를 함께 지우는 것이라 표가 있어야 합니다")
@@ -309,7 +336,7 @@ def remove(names):
     left = [m["name"] for m in mods if m["name"] not in names and any(inside(m["path"], g["path"]) for g in gone)]
     if left:   # 남은 하위 모듈의 폴더가 함께 사라져 그 담당의 권한이 사라진다
         sys.exit(f"지우는 모듈 안에 하위 모듈이 있습니다: {', '.join(left)}. 함께 지웁니다: remove {' '.join(names + left)}")
-    switch_module(PROJECT)
+    to_project()
     tops = [g["path"] for g in gone if not any(g is not h and inside(g["path"], h["path"]) for h in gone)]
     git("rm", "-r", "-q", "--sparse", "--", *tops)   # 숨긴 폴더도 지운다
     table = table_path()

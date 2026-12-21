@@ -51,6 +51,13 @@ def merge_pr(repo, name):
 def repo(tmp_path, monkeypatch):
     """core를 맡은 팀원의 clone을 만든다."""
     monkeypatch.setitem(ENV, "GIT_WORKFLOW_HOME", str(tmp_path / "home"))
+    tools = tmp_path / "bin"   # 가짜 gh: 로그인한 사람(GH_ME)과 저장소 소유자(GH_OWNER)를 낸다
+    tools.mkdir()
+    (tools / "gh").write_text('#!/bin/sh\ncase "$1" in api) echo "$GH_ME";; repo) echo "$GH_OWNER";; esac\n')
+    (tools / "gh").chmod(0o755)
+    monkeypatch.setitem(ENV, "PATH", f"{tools}:{ENV['PATH']}")
+    monkeypatch.setitem(ENV, "GH_ME", "Lead")   # 아이디의 대소문자는 가리지 않는다
+    monkeypatch.setitem(ENV, "GH_OWNER", "lead")
     repo = tmp_path / "work"
     run(tmp_path, "git", "init", "-q", "--bare", "-b", "main", "origin.git")
     run(tmp_path, "git", "clone", "-q", "origin.git", "work")
@@ -139,6 +146,22 @@ def test_remove_needs_the_sub_modules_too(repo):
     assert out.returncode == 1 and "remove core core_login" in out.stderr
     member(repo, "remove", "core", "core_login")
     assert not (repo / "core").exists()
+
+
+@pytest.mark.parametrize("me, says", [("bob", "팀장에게 요청합니다(지금 @bob)"), ("", "gh auth login")])
+@pytest.mark.parametrize("args", [("add", "newmod", "새 모듈"), ("remove", "web")])
+def test_only_the_lead_adds_or_removes_modules(repo, monkeypatch, me, says, args):
+    monkeypatch.setitem(ENV, "GH_ME", me)
+    out = member(repo, *args, check=False)
+    assert out.returncode == 1 and says in out.stderr
+    assert current(repo) != "project"
+
+
+def test_claim_works_in_a_sparse_clone(repo):
+    member(repo, "sparse")
+    assert not (repo / "project").exists()
+    member(repo, "claim", "web=@c", "--replace")
+    assert "| `web` | @c |" in (repo / "project/modules.md").read_text()
 
 
 @pytest.mark.parametrize("name, says", [("project", "지울 수 없습니다"), ("nope", "main에 없는 모듈")])
