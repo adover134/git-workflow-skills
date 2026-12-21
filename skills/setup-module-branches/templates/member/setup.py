@@ -17,6 +17,7 @@ MINE = GIT_DIR / "module"            # 줄마다 "이름<TAB>폴더<TAB>담당"
 MANAGED = GIT_DIR / "module-deny"    # 이 script가 settings.local.json에 넣은 금지 규칙
 COMMON_DIRS = [".github", "tests", "docs", ".claude"]   # 펼칠 공통 폴더(main에 있는 것만)
 PROJECT = "project"                  # 모듈 표와 모듈 추가, 삭제를 맡는 모듈. 팀장이 담당한다
+REQUEST = "담당 신청: {}"             # 담당이 빈 모듈을 맡으려는 팀원이 여는 issue의 제목
 EXTRA_DENY = ["Bash(git push * --force*)", "Bash(git push -f*)", "Bash(git push *--no-verify*)"]
 ASK = ["Bash(rm *)", "Bash(git rm *)", "Bash(git merge *)"]
 USAGE = """사용(저장소 맨 위에서): python3 .claude/module/setup.py <명령>
@@ -210,7 +211,11 @@ def refresh():
         print(f"맡은 모듈 {', '.join(gone)}이 main의 모듈 표에 없습니다. 모듈을 다시 정합니다(/module-setup)")
         return
     was = {c[0]: c[2] for c in (x.split("\t") for x in MINE.read_text().splitlines()) if len(c) > 2}
-    moved = [f"{m['name']}: {was[m['name']]} -> {m['owner'] or '없음'}" for m in mods if was.get(m["name"], m["owner"]) != m["owner"]]
+    moved = [m for m in mods if m["name"] in was and was[m["name"]] != m["owner"]]
+    if any(not was[m["name"]] for m in moved):   # 비어 있던 담당이 나로 채워진 것은 내 신청이 받아들여진 것이다
+        me = gh("api", "user", "--jq", ".login").lower()
+        moved = [m for m in moved if was[m["name"]] or not me or m["owner"].lower() != f"@{me}"]
+    moved = [f"{m['name']}: {was[m['name']] or '없음'} -> {m['owner'] or '없음'}" for m in moved]
     if moved:
         print(f"맡은 모듈의 담당이 main에서 바뀌었습니다({', '.join(moved)}). 이 clone의 모듈을 다시 정합니다(/module-setup)")
         return
@@ -280,6 +285,37 @@ def need_lead(what):
         sys.exit(f"{what}는 팀장(저장소 소유자 @{lead})만 합니다. 팀장에게 요청합니다(지금 @{me})")
 
 
+def requests(name, strict=True):
+    """모듈의 열린 담당 신청 issue를 먼저 연 순서로 반환한다."""
+    # 검색(--search)은 방금 연 issue가 늦게 잡혀서, 열린 issue를 모두 받아 제목으로 거른다
+    out = gh("issue", "list", "--state", "open", "--limit", "1000", "--json", "number,title,author")
+    if not out and strict:
+        sys.exit("담당 신청 issue를 확인하지 못했습니다. gh auth login을 하고, 저장소의 Issues가 켜져 있는지 봅니다")
+    return sorted((i for i in json.loads(out or "[]") if i["title"] == REQUEST.format(name)), key=lambda i: i["number"])
+
+
+def request_owner(picked):
+    """담당이 빈 모듈마다 담당 신청 issue를 열고, 가장 먼저 신청한 사람이 아니면 멈춘다."""
+    me = gh("api", "user", "--jq", ".login")
+    if not me:
+        sys.exit("담당이 빈 모듈은 GitHub issue로 신청합니다. GitHub 아이디를 확인하지 못했습니다. gh auth login을 합니다")
+    for m in picked:
+        found = requests(m["name"])
+        own = [i for i in found if i["author"]["login"].lower() == me.lower()]
+        if not own:
+            if not gh("issue", "create", "--title", REQUEST.format(m["name"]), "--body", f"`{m['name']}` 모듈의 담당을 @{me}로 적어 주세요."):
+                sys.exit("담당 신청 issue를 열지 못했습니다. 저장소의 Issues가 켜져 있는지 봅니다")
+            found = requests(m["name"])   # 같은 때에 연 사람이 있으면 번호가 앞선 쪽이 먼저다
+            own = [i for i in found if i["author"]["login"].lower() == me.lower()]
+        if not own:
+            sys.exit("연 담당 신청 issue가 목록에 없습니다. 잠시 뒤에 다시 합니다")
+        first = found[0]
+        if first is not own[0]:
+            sys.exit(f"{m['name']}: @{first['author']['login']}가 먼저 신청했습니다(#{first['number']}). "
+                     f"다른 모듈을 고르거나 팀장과 정합니다. 내 신청(#{own[0]['number']})은 닫아도 됩니다")
+        print(f"{m['name']}: 담당 신청 #{first['number']}. 팀장이 모듈 표에 적기 전에도 개발할 수 있습니다")
+
+
 def to_project():
     """project branch로 옮기고, 숨긴 project/를 펼친다."""
     switch_module(PROJECT)
@@ -302,6 +338,7 @@ def claim(argv):
     if bad := [x for x in a.pairs if not re.fullmatch(rf"{NAME}=@[A-Za-z0-9][A-Za-z0-9-]*", x)]:
         sys.exit(f"<모듈>=@<GitHub 아이디>로 적습니다: {', '.join(bad)}")
     who = dict(x.split("=") for x in a.pairs)
+    need_lead("담당 지정")
     mods = modules()
     if not main_table():
         sys.exit(f"{TABLE_FILE}에 모듈 표가 없어 담당을 적을 곳이 없습니다. 모듈 표를 먼저 만듭니다")
@@ -319,6 +356,10 @@ def claim(argv):
     table.write_text(text)
     print(f"branch {PROJECT} (원격의 {PROJECT}와 최신 main을 합침). commit하지 않았다")
     print(f"고친 것: {table.relative_to(ROOT)}의 모듈 표. " + ", ".join(f"{m['name']}의 담당 {m['owner'] or '없음'} -> {who[m['name']]}" for m in todo))
+    closes = [f"Closes #{i['number']}" for m in todo for i in requests(m["name"], strict=False)
+              if f"@{i['author']['login']}".lower() == who[m["name"]].lower()]
+    if closes:
+        print("PR 본문에 적을 것(merge되면 담당 신청 issue가 닫힌다): " + ", ".join(closes))
 
 
 def remove(names):
@@ -352,9 +393,8 @@ def remove(names):
 def setup(names):
     mods = modules()
     picked = known(names, mods)
-    empty = [m["name"] for m in picked if not m["owner"]]
-    if empty and main_table():
-        sys.exit(f"main의 모듈 표에 담당이 없습니다: {', '.join(empty)}. 팀장에게 담당을 적어 달라고 요청하고, 그 PR이 merge된 뒤에 합니다")
+    if main_table():   # 두 사람이 같은 모듈을 따로 개발하지 않게, 담당이 비었으면 issue로 먼저 신청한 사람만 한다
+        request_owner([m for m in picked if not m["owner"]])
     hook, _ = install_hook()
     write_settings(names, mods)
     write_mine(names, mods)

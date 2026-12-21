@@ -16,6 +16,24 @@ ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.inva
        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
 
 
+FAKE_GH = """import json, os, sys
+me, path, a = os.environ["GH_ME"], os.environ["GH_ISSUES"], sys.argv[1:]
+issues = json.load(open(path)) if os.path.exists(path) else []
+if not me:
+    sys.exit(1)
+if a[0] == "api":
+    print(me)
+elif a[0] == "repo":
+    print(os.environ["GH_OWNER"])
+elif a[:2] == ["issue", "list"]:
+    print(json.dumps(issues))
+elif a[:2] == ["issue", "create"]:
+    issues.append({"number": len(issues) + 1, "title": a[a.index("--title") + 1], "author": {"login": me}})
+    json.dump(issues, open(path, "w"))
+    print(f"https://github.com/o/r/issues/{len(issues)}")
+"""
+
+
 def run(repo, *args, check=True, stdin=None):
     out = subprocess.run(args, cwd=repo, env=ENV, input=stdin, capture_output=True, text=True)
     assert not check or out.returncode == 0, out.stdout + out.stderr
@@ -51,10 +69,11 @@ def merge_pr(repo, name):
 def repo(tmp_path, monkeypatch):
     """core를 맡은 팀원의 clone을 만든다."""
     monkeypatch.setitem(ENV, "GIT_WORKFLOW_HOME", str(tmp_path / "home"))
-    tools = tmp_path / "bin"   # 가짜 gh: 로그인한 사람(GH_ME)과 저장소 소유자(GH_OWNER)를 낸다
+    tools = tmp_path / "bin"   # 가짜 gh: 로그인한 사람(GH_ME), 저장소 소유자(GH_OWNER), GH_ISSUES 파일의 issue
     tools.mkdir()
-    (tools / "gh").write_text('#!/bin/sh\ncase "$1" in api) echo "$GH_ME";; repo) echo "$GH_OWNER";; esac\n')
+    (tools / "gh").write_text(f"#!{sys.executable}\n" + FAKE_GH)
     (tools / "gh").chmod(0o755)
+    monkeypatch.setitem(ENV, "GH_ISSUES", str(tmp_path / "issues.json"))
     monkeypatch.setitem(ENV, "PATH", f"{tools}:{ENV['PATH']}")
     monkeypatch.setitem(ENV, "GH_ME", "Lead")   # 아이디의 대소문자는 가리지 않는다
     monkeypatch.setitem(ENV, "GH_OWNER", "lead")
@@ -176,6 +195,71 @@ def test_owner_is_written_on_the_project_branch(repo):
     member(repo, "claim", "web=@c", "--replace")
     assert current(repo) == "project"
     assert "| `web` | @c | `pip install" in (repo / "project/modules.md").read_text()
+
+
+def empty_owner(repo, name):
+    """main의 모듈 표에서 모듈의 담당을 비운다."""
+    run(repo, "git", "switch", "-q", "main")
+    save(repo, "project/modules.md", skeleton.set_owner((repo / "project/modules.md").read_text(), name, ""))
+    run(repo, "git", "push", "-q", "--no-verify", "origin", "main")
+
+
+def opened(tmp_path):
+    path = tmp_path / "issues.json"
+    return [(i["number"], i["author"]["login"]) for i in json.loads(path.read_text())] if path.exists() else []
+
+
+def test_setup_of_a_module_without_owner_opens_a_request(repo, tmp_path, monkeypatch):
+    empty_owner(repo, "web")
+    monkeypatch.setitem(ENV, "GH_ME", "c")
+    assert "담당 신청 #1" in member(repo, "setup", "web").stdout
+    member(repo, "setup", "web")   # 다시 해도 새로 신청하지 않는다
+    assert opened(tmp_path) == [(1, "c")]
+
+
+def test_setup_stops_when_someone_asked_first(repo, tmp_path, monkeypatch):
+    empty_owner(repo, "web")
+    monkeypatch.setitem(ENV, "GH_ME", "c")
+    member(repo, "setup", "web")
+    monkeypatch.setitem(ENV, "GH_ME", "d")   # 같은 clone이라 c가 정한 모듈을 지우고 본다
+    (repo / ".git/module").unlink()
+    out = member(repo, "setup", "web", check=False)
+    assert out.returncode == 1 and "@c가 먼저 신청했습니다(#1)" in out.stderr and "내 신청(#2)" in out.stderr
+    assert not (repo / ".git/module").exists()
+
+
+def test_setup_without_owner_needs_a_github_login(repo, monkeypatch):
+    empty_owner(repo, "web")
+    monkeypatch.setitem(ENV, "GH_ME", "")
+    out = member(repo, "setup", "web", check=False)
+    assert out.returncode == 1 and "gh auth login" in out.stderr
+
+
+def test_claim_prints_the_request_to_close(repo, monkeypatch):
+    empty_owner(repo, "web")
+    for me in ("c", "d"):
+        monkeypatch.setitem(ENV, "GH_ME", me)
+        member(repo, "setup", "web", check=False)
+    monkeypatch.setitem(ENV, "GH_ME", "lead")
+    out = member(repo, "claim", "web=@c").stdout
+    assert "Closes #1" in out and "#2" not in out
+
+
+def test_only_the_lead_claims(repo, monkeypatch):
+    monkeypatch.setitem(ENV, "GH_ME", "bob")
+    out = member(repo, "claim", "web=@bob", "--replace", check=False)
+    assert out.returncode == 1 and "팀장에게 요청합니다" in out.stderr
+
+
+@pytest.mark.parametrize("given, moved", [("@c", False), ("@d", True)])
+def test_refresh_after_the_request_is_granted(repo, monkeypatch, given, moved):
+    empty_owner(repo, "web")
+    monkeypatch.setitem(ENV, "GH_ME", "c")
+    member(repo, "setup", "web")
+    run(repo, "git", "switch", "-q", "main")
+    save(repo, "project/modules.md", skeleton.set_owner((repo / "project/modules.md").read_text(), "web", given))
+    run(repo, "git", "push", "-q", "--no-verify", "origin", "main")
+    assert ("담당이 main에서 바뀌었습니다" in member(repo, "refresh").stdout) == moved
 
 
 def test_installer_adds_the_project_module(repo):
