@@ -12,6 +12,7 @@
 | 모듈 표에서 모듈이 빠지거나 폴더가 바뀌는가 | 표의 줄을 지우면 그 모듈의 파일이 상위 모듈이나 공통 파일이 되어 담당의 권한이 사라진다. `restore_main`에서만 받는다 |
 | 파일을 20개 넘게 지우는가 | 폴더를 남겨 둔 채 안의 파일을 대량으로 지우는 실수 |
 | branch 이름이 모듈 이름이고 그 모듈이 main에 있는가 | 이름으로 담당 모듈을 정하므로, 이름이 틀리면 범위 검사를 할 수 없다. 모듈 추가 PR 없이 새 모듈을 만들면 `test.yml`, `CLAUDE.md`, 모듈 표에서 빠진다 |
+| 공통 파일 목록 밖의 파일을 바꾸는가 | 맨 위에 아무 파일이나 만들거나 모듈 파일을 모듈 밖에 잘못 두는 변경. 모듈 branch는 자기 모듈과 목록에 맞는 파일만 바꾼다 |
 | 남의 모듈 파일이나 검사 파일을 바꾸는가 | 남의 모듈(상위 모듈 안의 하위 모듈 포함)이나 검사 파일(`guard.sh`, `review.py`, `.github/`, `.githooks/`, `.claude/`)을 몰래 바꾸는 변경 |
 | `restore_<모듈>`이 그 모듈 밖을 바꾸는가 | 모듈 하나를 되돌린다며 다른 모듈을 함께 바꾸는 변경. 여러 모듈은 `restore_main`으로 한다 |
 | `update-git-workflow`가 모듈의 파일을 바꾸는가 | plugin을 업데이트한다며 모듈 code나 모듈 표를 함께 바꾸는 변경. 업데이트는 모듈 구조를 건드리지 않는다 |
@@ -19,7 +20,7 @@
 | 원격에 있는 release branch를 바꾸거나 지우는가 | 안정 버전의 기준이 움직이는 것(hook으로 쓸 때만. GitHub은 ruleset이 막는다) |
 | `release_vA.B.C`가 main에 있는 commit인가 | PR을 거치지 않은 내용을 main의 release로 만드는 것 |
 
-branch 이름은 모듈 이름으로만 짓는다. 모듈 branch(`A`)는 A의 파일과 공통 파일을 바꾼다. 공통 파일은 모듈 폴더도 `project/`도 검사 파일도 아닌 파일(README, `docs/`, `tests/` 등)이다. 개발한 사람이 문서를 code와 같은 PR에서 고치게 하려는 것이다. 모듈 표, 모듈 추가, 담당 정하기는 `project` 모듈(폴더 `project/`, 담당 팀장)의 일이고, `project` branch는 새 모듈의 줄과 폴더를 함께 더할 수 있다. 검사 파일은 `update-git-workflow`(plugin 업데이트. 모듈 이름이 아닌 유일한 branch)와 `restore_main`만 바꾼다. 복구는 `restore_<모듈>`(그 모듈과 안의 하위 모듈만)과 `restore_main`(전체)이다.
+branch 이름은 모듈 이름으로만 짓는다. 모듈 branch(`A`)는 A의 파일과 공통 파일을 바꾼다. 공통 파일은 main의 `project/common_files`(.gitignore 형식, 기본 README, `docs/`, `tests/`, `.gitignore`)에 맞는 파일이다. 모듈 폴더, `project/`, 검사 파일은 목록에 맞아도 빠진다. 개발한 사람이 문서를 code와 같은 PR에서 고치게 하려는 것이다. 목록 밖의 파일은 모듈 branch가 바꾸지 못한다. 목록이 없는 저장소에서는 모듈 밖의 파일이 모두 공통 파일이다. 모듈 표, 공통 파일 목록, 모듈 추가, 담당 정하기는 `project` 모듈(폴더 `project/`, 담당 팀장)의 일이고, `project` branch는 새 모듈의 줄과 폴더, 목록 밖의 새 공통 파일(목록에 함께 적는다)을 더할 수 있다. 검사 파일은 `update-git-workflow`(plugin 업데이트. 모듈 이름이 아닌 유일한 branch)와 `restore_main`만 바꾼다. 복구는 `restore_<모듈>`(그 모듈과 안의 하위 모듈만)과 `restore_main`(전체)이다.
 
 **파일의 담당은 그 파일을 담은 가장 깊은 모듈이다.** 모듈과 폴더는 main의 `project/modules.md`에 있는 모듈 표에서 읽는다([6](06_복사되는_파일_읽는_법.md)의 `skeleton.py`). 표가 없으면 맨 위 폴더 하나가 모듈 하나다. 표에 `web`(`web/`)과 `web_src_pages_page1`(`web/src/pages/page1/`)이 있으면 `web/src/App.tsx`는 web, `web/src/pages/page1/a.tsx`는 `web_src_pages_page1`의 파일이다. `web` branch도 page1 폴더의 파일은 바꾸지 못한다. 폴더 소멸과 대량 삭제는 `update-git-workflow`와 `restore_`도 막는다.
 
@@ -79,6 +80,9 @@ COMMON=" tests docs shared restore backup data models "     # 모듈이 아닌 �
 NAMES="'모듈 이름', '<모듈>_release_vA.B.C', 'release_vA.B.C', 'restore_<모듈>', 'restore_main', 'update-git-workflow' 중 하나로 지으세요"
 CHECKS=" guard.sh review.py .github/ .githooks/ .claude/ "   # 검사 파일. update-git-workflow와 restore_main만 바꾼다
 PROJECT=project                                           # 모듈 표와 모듈 추가를 맡는 모듈
+LIST=project/common_files                                 # 공통 파일 목록(.gitignore 형식). 모듈 branch가 모듈 밖에서 바꿀 수 있는 파일
+LISTDIR=""                                                # main의 목록을 .gitignore로 둔 빈 저장소. 형식의 해석은 git에 맡긴다
+trap '[ -z "$LISTDIR" ] || rm -rf "$LISTDIR"' EXIT
 HEAD_ROW="| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 
 modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표, 표가 없으면 맨 위 폴더
@@ -101,6 +105,15 @@ checked() {  # $1=파일. 검사 파일인가
     if [[ $c == */ && $1 == "$c"* ]] || [ "$1" = "$c" ]; then return 0; fi
   done
   return 1
+}
+
+listgit() {  # hook 안에서는 GIT_DIR이 이 저장소를 가리키므로 지우고 목록 저장소에서 실행한다
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR git -C "$LISTDIR" -c core.excludesFile=/dev/null "$@"
+}
+
+common() {  # $1=파일. main의 공통 파일 목록에 맞는가. 목록이 없으면 모듈 밖의 파일은 모두 공통 파일이다
+  [ -n "$LISTDIR" ] || return 0
+  listgit check-ignore -q --no-index -- "$1"
 }
 
 named() { awk -F'\t' -v n="$1" '$1 == n { f = 1 } END { exit !f }' <<< "$2"; }   # $1=이름 $2=모듈 목록. 그 이름의 모듈이 있나
@@ -127,11 +140,17 @@ owner() {  # $1=파일 $2=모듈 목록. 그 파일을 가진 가장 깊은 모�
 | `named` | 이름이 목록에 있는지 줄 전체로 비교한다(`A`가 `AB`에 맞지 않게). `grep -q`를 파이프 뒤에 두면 먼저 끝난 grep 때문에 앞 명령이 SIGPIPE로 실패할 수 있어 awk 하나로 쓴다 |
 | `owner` | 파일 경로가 `폴더/`로 시작하는 모듈 중 폴더가 가장 긴 것이 담당이다. `web/src/pages/page1/a.tsx`는 `web`과 `page1`에 모두 맞고, 더 긴 page1이 담당이다. `"$p"/*`의 따옴표는 폴더 이름의 `*`, `?`를 글자 그대로 비교하게 한다 |
 | `COMMON`의 앞뒤 빈칸 | `tests`가 `tests2`의 일부로 잡히지 않게 한다 |
+| `LIST`, `LISTDIR`, `common` | 공통 파일 목록을 빈 임시 저장소의 `.gitignore`로 두고 `git check-ignore --no-index`로 맞는지 본다. 형식의 해석(`*`, `**`, `!`, 맨 앞의 `/`)을 git에 맡겨 `.gitignore`와 똑같이 동작한다. 그래서 `docs/`가 맞은 뒤에는 `!docs/a.md`로 다시 빼지 못한다. 목록은 main의 것을 한 번만 읽고, 끝나면 `trap`이 지운다 |
+| `listgit` | `GIT_DIR` 등을 지우고 `core.excludesFile=/dev/null`로 실행한다. `git --git-dir=… push`처럼 `GIT_DIR`이 있으면 이 저장소의 `.git/info/exclude`가, 그렇지 않아도 각자의 전역 ignore 파일이 목록에 섞이기 때문이다 |
 | `CHECKS`, `checked` | 검사 파일 목록이다. `/`로 끝나면 그 폴더 안의 모든 파일, 아니면 그 파일 하나다. `.github/`를 접두어로 비교하므로 `.github2/`는 걸리지 않는다 |
 
 ```bash
 check() {  # $1=main  $2=commit  $3=branch 이름
   base=$(git merge-base "$1" "$2") || stop "main과 이어진 기록이 없습니다"
+  if [ -z "$LISTDIR" ] && git cat-file -e "$1:$LIST" 2>/dev/null; then   # PR이 자기 목록을 고쳐 범위를 넓히지 못하게 main의 것을 읽는다
+    LISTDIR=$(mktemp -d); listgit init -q; mkdir -p "$LISTDIR/.git/info"; : > "$LISTDIR/.git/info/exclude"
+    git show "$1:$LIST" > "$LISTDIR/.gitignore"
+  fi
   [[ $3 != */* ]] || stop "branch 이름에 /를 쓰지 않습니다. $NAMES: $3"
   if [[ $3 =~ ^release_v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then   # main의 release. main에 있는 commit만 가리킨다
     git merge-base --is-ancestor "$2" "$1" || stop "main에 없는 commit으로 main의 release를 만들 수 없습니다: $3"
@@ -202,10 +221,11 @@ $dropped"
   if [ "$3" = update-git-workflow ]; then   # plugin 업데이트. 검사 파일과 공통 파일만 바꾸고 모듈 구조는 건드리지 않는다
     while IFS= read -r f; do
       [ -n "$f" ] || continue
+      ! checked "$f" || continue
       o=$(owner "$f" "$mods")
-      [ -z "$o" ] || bad+="$f ($o)"$'\n'
+      if [ -n "$o" ]; then bad+="$f ($o)"$'\n'; elif ! common "$f"; then bad+="$f (공통 파일 목록 밖)"$'\n'; fi
     done <<< "$changed"
-    [ -z "$bad" ] || stop "update-git-workflow branch는 모듈의 파일을 바꿀 수 없습니다:
+    [ -z "$bad" ] || stop "update-git-workflow branch는 검사 파일과 공통 파일 목록의 파일만 바꿉니다:
 $bad"
     return 0
   fi
@@ -222,7 +242,11 @@ $bad"
     [ -n "$f" ] || continue
     if checked "$f"; then bad+="$f (검사 파일)"$'\n'; continue; fi
     o=$(owner "$f" "$mods"$'\n'"$new")
-    [ -z "$o" ] || [ "$o" = "$folder" ] || named "$o" "$new" || bad+="$f ($o)"$'\n'
+    if [ -z "$o" ]; then   # 모듈 밖. project branch는 목록 밖의 파일도 더한다(목록에 함께 적는다)
+      [ "$folder" = "$PROJECT" ] || common "$f" || bad+="$f (공통 파일 목록 밖)"$'\n'
+      continue
+    fi
+    [ "$o" = "$folder" ] || named "$o" "$new" || bad+="$f ($o)"$'\n'
   done <<< "$changed"
   [ -z "$bad" ] || stop "$folder 모듈 밖의 파일이 바뀝니다:
 $bad"
@@ -233,8 +257,8 @@ $bad"
 - `restore_?*`: `restore_` 뒤의 이름이 main의 표에 있는 모듈이어야 하고, 그 모듈의 폴더 안만 바꿀 수 있다. 폴더 안이면 하위 모듈도 포함한다. 상위와 하위 모듈을 다른 시점으로 되돌리면 상위 모듈을 먼저 merge한다. 이름이 `restore`나 `restore_`뿐이면 모듈 이름으로 보고, 그런 모듈이 없으므로 막는다.
 - 모듈 목록은 검사할 commit이 아니라 **main**의 표에서 읽는다. PR이 자기 표를 고쳐 담당을 넓힐 수 없다.
 - `dropped`: merge base의 표에는 있는데 검사할 commit의 표에는 없는 줄이다. 모듈의 줄을 지우거나 폴더를 바꾸면 그 담당의 권한이 사라지므로 `restore_main` 밖에서는 막는다. main의 표가 아니라 merge base의 표와 비교해야, branch를 만든 뒤 main에 더해진 모듈을 "지웠다"로 세지 않는다.
-- `update-git-workflow`: plugin 업데이트용이다. 검사 파일과 공통 파일만 바꾸고, 모듈 구조(모듈 폴더와 `project/`의 모듈 표)는 막는다.
-- 모듈 branch: 이름이 main의 모듈 목록에 있어야 한다. commit에 있는지만 보면 `X` branch가 표에 `X`를 적어 모듈 추가 PR을 건너뛴다. 그다음 바뀐 파일마다 검사 파일인지, 담당이 branch의 모듈이거나 비어 있는지(공통 파일) 본다. 상위 모듈의 branch(`web`)도 하위 모듈(`page1`)의 파일은 바꾸지 못한다.
+- `update-git-workflow`: plugin 업데이트용이다. 검사 파일과 목록의 공통 파일만 바꾸고, 모듈 구조(모듈 폴더와 `project/`의 모듈 표)와 목록 밖의 파일은 막는다.
+- 모듈 branch: 이름이 main의 모듈 목록에 있어야 한다. commit에 있는지만 보면 `X` branch가 표에 `X`를 적어 모듈 추가 PR을 건너뛴다. 그다음 바뀐 파일마다 검사 파일인지, 담당이 branch의 모듈인지 본다. 담당이 없는 파일(모듈 밖)은 목록에 맞아야 한다. `project` branch만 목록 밖의 파일을 바꿀 수 있다. 상위 모듈의 branch(`web`)도 하위 모듈(`page1`)의 파일은 바꾸지 못한다.
 - `project` branch만 새 모듈을 더할 수 있다. 새 모듈은 이 branch의 표에 있고, 이름이 main의 표에 없고, 폴더가 main에 없는 것이다. 셋을 모두 보는 이유:
   - 이름을 보지 않으면 `page1`의 줄을 하나 더 적어(폴더는 아무 곳) page1의 파일을 바꿀 수 있다.
   - 폴더를 보지 않으면 `web/src`를 새 모듈로 적어 web의 파일을 바꿀 수 있다.
@@ -270,7 +294,8 @@ done
 | 바꾸고 싶은 것 | 고칠 곳 |
 |---|---|
 | 모듈이 `src/A`, `src/B`처럼 한 단계 아래에 있다 | `guard.sh`는 고치지 않는다. 모듈 표의 폴더에 `src/A`를 적는다([6](06_복사되는_파일_읽는_법.md)의 `skeleton.py`). 폴더 소멸 검사는 맨 위 폴더만 보므로 `src/A`가 통째로 사라지는 것은 삭제 개수로만 잡는다 |
-| 공통 폴더를 더한다(예: `scripts/`) | `COMMON`에 이름을 더한다. 모듈 표가 없을 때 그 폴더를 모듈로 보지 않는다 |
+| 공통 파일을 더한다(예: `scripts/`) | `guard.sh`는 고치지 않는다. `project` branch에서 `project/common_files`에 한 줄을 더한다 |
+| 모듈 표가 없을 때 모듈로 보지 않을 맨 위 폴더 | `COMMON`에 이름을 더한다 |
 | 검사 파일을 더한다(예: `Makefile`) | `CHECKS`에 이름을 더한다. 폴더면 끝에 `/`를 붙인다 |
 | 삭제 상한 | `-le 20` |
 | 한 사람이 두 폴더를 맡는다 | branch 이름은 하나만 담으므로, 두 폴더에 걸친 작업은 모듈마다 branch와 PR을 나눈다. 공통 파일은 어느 branch에서나 바꿀 수 있다 |
@@ -285,6 +310,13 @@ done
 |---|---|
 | `A` branch가 `A/` 안만 바꿈 | 통과 |
 | `A` branch가 공통 파일(README, `tests/`, `docs/`)을 함께 바꿈 | 통과 |
+| 목록이 있을 때 `A` branch가 목록에 맞는 파일(`README.md`, `docs/a/b.md`, `tests/test_a.py`, `.gitignore`, `*.md`의 `notes.md`)을 바꿈 | 통과 |
+| 목록이 있을 때 `A` branch가 목록 밖의 파일(`pyproject.toml`, `scripts/run.sh`, `a.py`, `sub/tests/t.py`, `!`로 뺀 `CHANGELOG.md`)을 바꿈 | 막음, `(공통 파일 목록 밖)` 표시 |
+| `*.md`가 맞는 `B/README.md`를 `A` branch가 바꿈 | 막음, `(B)` 표시(모듈이 목록보다 먼저) |
+| `project` branch가 목록 밖의 파일과 목록의 한 줄을 더함 | 통과 |
+| 모듈 branch가 자기 PR에서 목록을 넓힘 | 막음(목록은 main의 것을 읽고, 목록 파일은 `project`의 파일) |
+| `update-git-workflow`가 검사 파일과 README / 목록 밖의 `Makefile`을 바꿈 | 통과 / 막음 |
+| hook: `GIT_DIR`이 있고 전역 ignore와 `.git/info/exclude`에 `*.toml`이 있음 | `pyproject.toml`을 막음 |
 | `project` branch가 새 모듈 `D/`와 표의 한 줄을 더함 | 통과 |
 | `restore_B` branch가 `B/`를 예전 내용으로 되돌림 | 통과 |
 | `restore_main` branch가 `B/`, `C/`와 검사 파일을 되돌림 | 통과 |
@@ -375,7 +407,7 @@ python -m pytest tests/test_guard.py -q                                         
 cp /tmp/guard.bak guard.sh
 ```
 
-2026-12-21 확인(로컬): 81개 모두 통과. 검사를 하나씩 끄면 다음 수만큼 실패했다.
+2026-12-21 확인(로컬): 96개 모두 통과. 검사를 하나씩 끄면 다음 수만큼 실패했다.
 
 | 끈 검사 | 실패한 시험 | 무엇을 놓치나 |
 |---|---:|---|
@@ -388,11 +420,15 @@ cp /tmp/guard.bak guard.sh
 | 표에서 빠진 모듈 | 2 | 줄 삭제, 폴더 변경 |
 | release branch 고정 | 2 | 만든 release branch에 다시 push, 삭제 |
 | 갈라진 시점과 비교(최신 main과 비교하게 바꿈) | 4 | 남이 merge한 것을 내 변경으로 셈 |
+| 모듈 branch의 공통 파일 목록 검사 | 7 | 목록 밖의 파일 변경 |
+| `update-git-workflow`의 목록 검사 | 1 | 업데이트 PR의 목록 밖 파일 |
+| `project` branch의 목록 밖 허용 | 1 | 새 공통 파일 더하기가 막힘 |
+| `listgit`의 `env -u`, `core.excludesFile` | 1, 1 | 이 저장소와 각자의 ignore 파일이 목록에 섞임 |
 
 ## 13-6. 한계
 
 - **맨 위 폴더와 모듈 폴더만 소멸을 본다.** 모듈이 아닌 `A/sub/`가 통째로 사라지는 것은 삭제 개수(20개)로만 잡는다.
-- **공통 파일 안에서는 범위 검사가 없다.** 어느 모듈 branch든 공통 파일을 바꿀 수 있고, 공통 변경은 사람이 본다. `project` branch는 모듈의 줄을 지우거나 폴더를 바꾸는 것은 막히지만, 담당 칸이나 부르는 모듈 칸을 바꾸는 것은 막히지 않는다. 표를 바꾸는 PR은 사람이 확인한다. AI 리뷰([12-3](12_설치가_하는_일.md))의 변경 보고서가 `.github/`, `guard.sh`, `review.py` 등을 "민감한 파일"로 표시한다.
+- **공통 파일 안에서는 범위 검사가 없다.** 어느 모듈 branch든 목록의 공통 파일을 바꿀 수 있고, 공통 변경은 사람이 본다. `project` branch는 모듈의 줄을 지우거나 폴더를 바꾸는 것은 막히지만, 담당 칸이나 부르는 모듈 칸을 바꾸는 것은 막히지 않는다. 표를 바꾸는 PR은 사람이 확인한다. AI 리뷰([12-3](12_설치가_하는_일.md))의 변경 보고서가 `.github/`, `guard.sh`, `review.py` 등을 "민감한 파일"로 표시한다.
 - **`guard.yml` 자체는 PR 쪽 파일이 돈다**(`pull_request`). 모듈 branch에서 `.github/`를 고치면 `guard.sh`가 막지만, `update-git-workflow`나 `restore_main` branch에서 고친 `guard.yml`은 그 PR에서 그대로 돈다. `.github/`를 바꾸는 PR은 auto-merge 전에 한 줄씩 본다.
 - **hook은 건너뛸 수 있다**(`--no-verify`, hook 미설치). main 보호 규칙에서 `guard`를 필수 검사로 두어야 강제된다. 무료 private 저장소는 이 강제가 없다([12-1](12_설치가_하는_일.md) ⑦).
 - **각자 통과한 두 PR을 합치면 깨질 수 있다.** 예: `B` PR이 공통 함수의 이름을 바꾸고, 그 전에 만든 `A` PR이 옛 이름을 새로 부른다. guard는 둘 다 통과시키고, `test`도 각 PR을 만든 시점의 main 기준이라 둘 다 통과할 수 있다. merge 뒤 main에서 도는 `test`(`push`)가 이것을 잡지만, 이미 main에 들어간 뒤다. 미리 막으려면 main 보호 규칙의 "Require branches to be up to date before merging"을 켠다. 대신 PR마다 `test`와 `report`(AI 리뷰 포함)를 다시 돌려야 해서, 사람이 많고 PR이 잦으면 대기 시간이 늘어난다.

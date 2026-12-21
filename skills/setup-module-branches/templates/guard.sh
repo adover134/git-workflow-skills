@@ -8,6 +8,9 @@ COMMON=" tests docs shared restore backup data models "     # 모듈이 아닌 �
 NAMES="'모듈 이름', '<모듈>_release_vA.B.C', 'release_vA.B.C', 'restore_<모듈>', 'restore_main', 'update-git-workflow' 중 하나로 지으세요"
 CHECKS=" guard.sh review.py .github/ .githooks/ .claude/ "   # 검사 파일. update-git-workflow와 restore_main만 바꾼다
 PROJECT=project                                           # 모듈 표와 모듈 추가를 맡는 모듈
+LIST=project/common_files                                 # 공통 파일 목록(.gitignore 형식). 모듈 branch가 모듈 밖에서 바꿀 수 있는 파일
+LISTDIR=""                                                # main의 목록을 .gitignore로 둔 빈 저장소. 형식의 해석은 git에 맡긴다
+trap '[ -z "$LISTDIR" ] || rm -rf "$LISTDIR"' EXIT
 HEAD_ROW="| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
 
 modules() {  # $1=commit. 줄마다 "이름<TAB>폴더". project/modules.md의 모듈 표, 표가 없으면 맨 위 폴더
@@ -32,6 +35,15 @@ checked() {  # $1=파일. 검사 파일인가
   return 1
 }
 
+listgit() {  # hook 안에서는 GIT_DIR이 이 저장소를 가리키므로 지우고 목록 저장소에서 실행한다
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR git -C "$LISTDIR" -c core.excludesFile=/dev/null "$@"
+}
+
+common() {  # $1=파일. main의 공통 파일 목록에 맞는가. 목록이 없으면 모듈 밖의 파일은 모두 공통 파일이다
+  [ -n "$LISTDIR" ] || return 0
+  listgit check-ignore -q --no-index -- "$1"
+}
+
 named() { awk -F'\t' -v n="$1" '$1 == n { f = 1 } END { exit !f }' <<< "$2"; }   # $1=이름 $2=모듈 목록. 그 이름의 모듈이 있나
 
 owner() {  # $1=파일 $2=모듈 목록. 그 파일을 가진 가장 깊은 모듈의 이름(없으면 빈 값)
@@ -45,6 +57,10 @@ owner() {  # $1=파일 $2=모듈 목록. 그 파일을 가진 가장 깊은 모�
 
 check() {  # $1=main  $2=commit  $3=branch 이름
   base=$(git merge-base "$1" "$2") || stop "main과 이어진 기록이 없습니다"
+  if [ -z "$LISTDIR" ] && git cat-file -e "$1:$LIST" 2>/dev/null; then   # PR이 자기 목록을 고쳐 범위를 넓히지 못하게 main의 것을 읽는다
+    LISTDIR=$(mktemp -d); listgit init -q; mkdir -p "$LISTDIR/.git/info"; : > "$LISTDIR/.git/info/exclude"
+    git show "$1:$LIST" > "$LISTDIR/.gitignore"
+  fi
   [[ $3 != */* ]] || stop "branch 이름에 /를 쓰지 않습니다. $NAMES: $3"
   if [[ $3 =~ ^release_v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then   # main의 release. main에 있는 commit만 가리킨다
     git merge-base --is-ancestor "$2" "$1" || stop "main에 없는 commit으로 main의 release를 만들 수 없습니다: $3"
@@ -90,10 +106,11 @@ $dropped"
   if [ "$3" = update-git-workflow ]; then   # plugin 업데이트. 검사 파일과 공통 파일만 바꾸고 모듈 구조는 건드리지 않는다
     while IFS= read -r f; do
       [ -n "$f" ] || continue
+      ! checked "$f" || continue
       o=$(owner "$f" "$mods")
-      [ -z "$o" ] || bad+="$f ($o)"$'\n'
+      if [ -n "$o" ]; then bad+="$f ($o)"$'\n'; elif ! common "$f"; then bad+="$f (공통 파일 목록 밖)"$'\n'; fi
     done <<< "$changed"
-    [ -z "$bad" ] || stop "update-git-workflow branch는 모듈의 파일을 바꿀 수 없습니다:
+    [ -z "$bad" ] || stop "update-git-workflow branch는 검사 파일과 공통 파일 목록의 파일만 바꿉니다:
 $bad"
     return 0
   fi
@@ -110,7 +127,11 @@ $bad"
     [ -n "$f" ] || continue
     if checked "$f"; then bad+="$f (검사 파일)"$'\n'; continue; fi
     o=$(owner "$f" "$mods"$'\n'"$new")
-    [ -z "$o" ] || [ "$o" = "$folder" ] || named "$o" "$new" || bad+="$f ($o)"$'\n'
+    if [ -z "$o" ]; then   # 모듈 밖. project branch는 목록 밖의 파일도 더한다(목록에 함께 적는다)
+      [ "$folder" = "$PROJECT" ] || common "$f" || bad+="$f (공통 파일 목록 밖)"$'\n'
+      continue
+    fi
+    [ "$o" = "$folder" ] || named "$o" "$new" || bad+="$f ($o)"$'\n'
   done <<< "$changed"
   [ -z "$bad" ] || stop "$folder 모듈 밖의 파일이 바뀝니다:
 $bad"

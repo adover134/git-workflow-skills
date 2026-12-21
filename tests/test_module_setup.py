@@ -136,9 +136,10 @@ def test_owner_is_written_on_the_project_branch(repo):
 
 
 def test_installer_adds_the_project_module(repo):
-    assert "| `project` | [`project/`](project/) | 모듈 표, 모듈 추가, 담당 정하기 | @lead |" in (repo / "project/modules.md").read_text()
+    assert "| `project` | [`project/`](project/) | 모듈 표, 공통 파일 목록, 모듈 추가, 담당 정하기 | @lead |" in (repo / "project/modules.md").read_text()
     assert "(project/modules.md)" in (repo / "README.md").read_text()
     assert (repo / "project").is_dir()
+    assert (repo / "project/common_files").read_text().splitlines()[2:] == ["README.md", "docs/", "tests/", ".gitignore"]
 
 
 def test_claude_section_example_uses_a_real_module():

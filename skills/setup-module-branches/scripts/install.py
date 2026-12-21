@@ -29,6 +29,14 @@ from installer import Install, known_args, saved, write  # noqa: E402
 from skeleton import PY_TEST, default_path, module, module_files, name_problems, problems, read_table, table_section, TABLE_FILE  # noqa: E402
 
 README_LINE = f"모듈과 담당은 [모듈 표]({TABLE_FILE})에 있다."
+COMMON_FILE = "project/common_files"
+COMMON_DEFAULT = """# 공통 파일 목록(.gitignore 형식). 모듈 branch가 모듈 폴더 밖에서 바꿀 수 있는 파일이다
+# 모듈 폴더, project/, 검사 파일에는 맞아도 적용되지 않는다. 고칠 때는 project branch의 PR로 한다
+README.md
+docs/
+tests/
+.gitignore
+"""
 
 
 def die(msg):
@@ -36,7 +44,7 @@ def die(msg):
 
 
 def project_module(lead=""):
-    return module("project", "project", "모듈 표, 모듈 추가, 담당 정하기", lead, test="true")
+    return module("project", "project", "모듈 표, 공통 파일 목록, 모듈 추가, 담당 정하기", lead, test="true")
 
 
 def installer_id(argv):
@@ -103,7 +111,7 @@ def tree(mods, with_pr):
 def modules_doc(mods):
     return ("# 모듈\n\n" + table_section(mods) +
             "\n\n모듈마다 branch가 하나이고 이름은 모듈 이름과 같다(release는 `<모듈>_release_vA.B.C`). 그 branch는 그 모듈의 폴더만 바꾸고, "
-            "폴더 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 공통 파일(모듈 폴더도 `project/`도 검사 파일도 아닌 파일)은 어느 모듈 branch에서나 바꾼다. 모듈 추가와 담당 정하기는 `project` branch로 한다. "
+            "폴더 안에 다른 모듈(하위 모듈)의 폴더가 있으면 그 폴더는 바꾸지 않는다. 공통 파일(`project/common_files`의 목록에 맞는 파일. 모듈 폴더, `project/`, 검사 파일은 빼고)은 어느 모듈 branch에서나 바꾸고, 목록 밖의 파일은 바꾸지 않는다. 모듈 추가, 담당 정하기, 공통 파일 목록은 `project` branch로 한다. "
             "test는 그 모듈의 폴더에서 실행한다.\n")
 
 
@@ -159,6 +167,8 @@ def new_module_files(repo, spec):
                 out[name] = body or ""
     if not (repo / TABLE_FILE).exists():
         out[TABLE_FILE] = modules_doc(spec)
+    if not (repo / COMMON_FILE).exists():
+        out[COMMON_FILE] = COMMON_DEFAULT
     return out
 
 

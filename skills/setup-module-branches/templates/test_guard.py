@@ -359,6 +359,91 @@ def test_unrelated_history_is_blocked(repo):
     assert "이어진 기록" in result.stderr
 
 
+# --- 공통 파일 목록(project/common_files, .gitignore 형식) ---
+
+LIST = "README.md\ndocs/\n/tests/\n.gitignore\n*.md\n!CHANGELOG.md\n"
+
+
+@pytest.fixture
+def listed(repo):
+    """main에 공통 파일 목록이 있는 저장소를 만든다."""
+    (repo / "project" / "common_files").write_text(LIST)
+    commit_all(repo, "공통 파일 목록")
+    return repo
+
+
+def edit_on(repo, name, files):
+    branch(repo, name)
+    for rel in files:
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text("x\n")
+    commit_all(repo, "변경")
+    return guard(repo, name)
+
+
+@pytest.mark.parametrize("rel", ["README.md", "docs/a/b.md", "tests/test_a.py", ".gitignore", "notes.md"])
+def test_listed_common_file_passes(listed, rel):
+    result = edit_on(listed, "A", ["A/x.py", rel])
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("rel", ["pyproject.toml", "scripts/run.sh", "a.py", "sub/tests/t.py", "CHANGELOG.md"])
+def test_file_outside_list_is_blocked(listed, rel):
+    result = edit_on(listed, "A", [rel])
+    assert result.returncode == 1
+    assert f"{rel} (공통 파일 목록 밖)" in result.stderr
+
+
+def test_list_does_not_take_files_from_modules(listed):
+    result = edit_on(listed, "A", ["B/README.md"])   # *.md에 맞아도 B의 파일이다
+    assert result.returncode == 1
+    assert "B/README.md (B)" in result.stderr
+
+
+def test_project_branch_may_add_file_outside_list(listed):
+    (listed / "project" / "common_files").write_text(LIST + "pyproject.toml\n")
+    result = edit_on(listed, "project", ["pyproject.toml"])
+    assert result.returncode == 0, result.stderr
+
+
+def test_list_is_read_from_main(listed):
+    branch(listed, "A")
+    (listed / "project" / "common_files").write_text(LIST + "*\n")
+    (listed / "pyproject.toml").write_text("x\n")
+    commit_all(listed, "목록을 넓힘")
+    result = guard(listed, "A")
+    assert result.returncode == 1
+    assert "project/common_files (project)" in result.stderr
+    assert "pyproject.toml (공통 파일 목록 밖)" in result.stderr
+
+
+def test_update_branch_is_limited_to_checks_and_list(listed):
+    assert edit_on(listed, "update-git-workflow", ["guard.sh", "README.md"]).returncode == 0
+    git(listed, "switch", "-q", "main")
+    git(listed, "branch", "-q", "-D", "update-git-workflow")
+    result = edit_on(listed, "update-git-workflow", ["Makefile"])
+    assert result.returncode == 1
+    assert "Makefile (공통 파일 목록 밖)" in result.stderr
+
+
+def test_list_in_hook_ignores_my_other_ignore_files(listed, tmp_path_factory):
+    home = tmp_path_factory.mktemp("home")
+    (home / ".gitconfig").write_text("[core]\n\texcludesFile = " + str(home / "ignore") + "\n")
+    (home / "ignore").write_text("*.toml\n")
+    branch(listed, "A")
+    (listed / "pyproject.toml").write_text("x\n")
+    commit_all(listed, "변경")
+    git(listed, "remote", "add", "origin", str(listed))
+    (listed / ".git" / "info").mkdir(exist_ok=True)
+    (listed / ".git" / "info" / "exclude").write_text("*.toml\n")   # 이 저장소의 제외 목록도 섞이면 안 된다
+    head = git(listed, "rev-parse", "HEAD").stdout.strip()
+    result = subprocess.run(["bash", str(GUARD)], cwd=listed, env={**ENV, "HOME": str(home), "GIT_DIR": str(listed / ".git")},
+                            input=f"refs/heads/A {head} refs/heads/A {'0' * 40}\n", capture_output=True, text=True)
+    assert result.returncode == 1
+    assert "pyproject.toml (공통 파일 목록 밖)" in result.stderr
+    assert git(listed, "rev-parse", "--is-bare-repository").stdout.strip() == "false"
+
+
 # --- 하위 모듈(project/modules.md의 모듈 표에 적은 폴더) ---
 
 TABLE = "| 모듈 | 폴더 | 하는 일 | 담당 | 부르는 모듈 | test |"
