@@ -245,6 +245,17 @@ def test_claim_prints_the_request_to_close(repo, monkeypatch):
     assert "Closes #1" in out and "#2" not in out
 
 
+def test_lead_may_give_the_module_to_a_later_request(repo, monkeypatch):
+    """신청 순서보다 팀의 합의가 우선이라, 팀장은 늦게 신청한 사람도 적고 그 신청을 닫는다."""
+    empty_owner(repo, "web")
+    for me in ("c", "d"):
+        monkeypatch.setitem(ENV, "GH_ME", me)
+        member(repo, "setup", "web", check=False)
+    monkeypatch.setitem(ENV, "GH_ME", "lead")
+    out = member(repo, "claim", "web=@d").stdout
+    assert "Closes #2" in out and "#1" not in out
+
+
 def test_only_the_lead_claims(repo, monkeypatch):
     monkeypatch.setitem(ENV, "GH_ME", "bob")
     out = member(repo, "claim", "web=@bob", "--replace", check=False)

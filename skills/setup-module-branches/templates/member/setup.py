@@ -349,7 +349,7 @@ def request_owner(picked):
         first = found[0]
         if first is not own[0]:
             sys.exit(f"{m['name']}: @{first['author']['login']}가 먼저 신청했습니다(#{first['number']}). "
-                     f"다른 모듈을 고르거나 팀장과 정합니다. 내 신청(#{own[0]['number']})은 닫아도 됩니다")
+                     f"누가 맡을지는 팀장과 정합니다. 내 신청(#{own[0]['number']})은 열어 두고, 팀장이 나를 적으면 그 PR이 닫습니다")
         print(f"{m['name']}: 담당 신청 #{first['number']}. 팀장이 모듈 표에 적기 전에도 개발할 수 있습니다")
 
 
