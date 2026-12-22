@@ -77,7 +77,7 @@ hook은 PR을 만들기 전에 빨리 알려 주는 역할이고, 진짜 관문�
 set -euo pipefail
 export LC_ALL=C
 stop() { echo "guard 막음: $1" >&2; exit 1; }
-COMMON=" tests docs shared restore backup data models "     # 모듈이 아닌 맨 위 폴더(점으로 시작하는 폴더도 모듈이 아님)
+COMMON=" tests docs shared restore data models "            # 모듈이 아닌 맨 위 폴더(점으로 시작하는 폴더도 모듈이 아님)
 NAMES="'모듈 이름', '<모듈>_release_vA.B.C', 'release_vA.B.C', 'restore_<모듈>', 'restore_main', 'update-git-workflow' 중 하나로 지으세요"
 CHECKS=" guard.sh review.py .github/ .githooks/ .claude/ "   # 검사 파일. update-git-workflow와 restore_main만 바꾼다
 PROJECT=project                                           # 모듈 표와 모듈 추가를 맡는 모듈
